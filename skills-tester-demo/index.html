@@ -1,0 +1,3733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script>
+// Catches any uncaught JS errors and shows them in the banner.
+// Runs as the very first script so it's ready when other scripts blow up.
+window.addEventListener('error', function(e) {
+  // "Script error." with no line/file comes from a script on another site
+  // (a CDN library or a browser extension) whose details the browser hides.
+  // It is not a bug in this page and the tool still works, so don't show the
+  // red banner for it; just note it in the console.
+  if (!e.lineno && !e.filename && /^script error\.?$/i.test(e.message || '')) {
+    if (window.console) console.warn('Ignored cross-origin script error');
+    return;
+  }
+  var banner = document.getElementById('loadError');
+  var msg = document.getElementById('loadErrorMsg');
+  if (banner && msg) {
+    msg.textContent = (e.message || 'Unknown error') +
+      ' — line ' + (e.lineno || '?') +
+      ', col ' + (e.colno || '?');
+    banner.style.display = 'block';
+  } else {
+    // Banner not in DOM yet (error happened before body loaded).
+    // Wait for it then show.
+    document.addEventListener('DOMContentLoaded', function() {
+      var b = document.getElementById('loadError');
+      var m = document.getElementById('loadErrorMsg');
+      if (b && m) {
+        m.textContent = (e.message || 'Unknown error') +
+          ' — line ' + (e.lineno || '?') +
+          ', col ' + (e.colno || '?');
+        b.style.display = 'block';
+      }
+    });
+  }
+});
+</script>
+<title>NEMO Psychomotor Assessment Tool (Demo)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,400..800;1,14..32,400..800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" crossorigin="anonymous"></script>
+<style>
+  :root {
+    /* === LIGHT THEME (default) ===
+       Northwestern purple + cream + warm gold — matches the live NEMO site
+       (nemoemt.github.io). Variables are named by *role*, not color: --cream
+       means "page bg", --navy means "primary ink/border". Dark mode swaps the
+       values, not the names, so the rest of the stylesheet doesn't change.
+       (The --navy / --sky names are legacy; they now carry the purple/gold
+       palette.) */
+    --cream: #F5EFE3;        /* page background — site cream */
+    --cream-soft: #FAF6EC;   /* lifted paper surface */
+    --white: #FFFFFF;
+    --sky: #E8A33D;          /* warm signal amber (accent) */
+    --sky-light: #F3E2C4;    /* pale gold tint for header fills */
+    --sky-deep: #C9852A;     /* deeper gold for emphasis/hover */
+    --navy: #2E1855;         /* primary ink/border — purple-deep */
+    --navy-soft: #4E2A84;    /* Northwestern purple — secondary */
+
+    /* Old names mapped to new palette so the rest of the stylesheet still works */
+    --nu-purple: #4E2A84;
+    --nu-purple-deep: #2E1855;
+    --nu-purple-soft: #F3E2C4;
+    --ink: #18121F;
+    --ink-soft: #4E2A84;
+    --ink-faint: #6E5C84;
+    --paper: #F5EFE3;
+    --rule: #E3D8C2;
+    --rule-strong: #2E1855;
+    --green: #4A8B6C;
+    --green-soft: #C8E5D5;
+    --red: #B83A2A;
+    --red-soft: #F2C7C7;
+    --amber: #B86A2C;
+    --amber-soft: #FFE8D4;
+  }
+
+  /* === DARK THEME ===
+     Inverts the relationship: deep navy is the page, cream is the ink.
+     Sky-blue accents stay roughly the same hue but slightly brighter for
+     contrast against the dark background. Status colors (green/red/amber)
+     get muted dark-mode variants so they don't glow. */
+  [data-theme="dark"] {
+    --cream: #1A0E33;        /* page background — purple-ink */
+    --cream-soft: #241544;   /* slightly lifted surface */
+    --white: #2E1855;        /* card surface — purple-deep */
+    --sky: #E8A33D;          /* gold accent — pops on dark */
+    --sky-light: #3A2A5E;    /* muted purple tint for header backgrounds */
+    --sky-deep: #F0B85A;     /* brighter gold for emphasis on dark */
+    --navy: #F5EFE3;         /* primary "ink" — warm cream */
+    --navy-soft: #CDBFE0;    /* secondary text — pale lilac */
+
+    --nu-purple: #F5EFE3;
+    --nu-purple-deep: #FFFFFF;
+    --nu-purple-soft: #3A2A5E;
+    --ink: #F5EFE3;
+    --ink-soft: #CDBFE0;
+    --ink-faint: #9A8AB5;
+    --paper: #1A0E33;
+    --rule: #3A2A5E;
+    --rule-strong: #F5EFE3;
+    --green: #6AB48A;
+    --green-soft: #2A4838;
+    --red: #E08585;
+    --red-soft: #5A2A2A;
+    --amber: #D89060;
+    --amber-soft: #4A3320;
+  }
+
+  /* Smooth transitions when toggling */
+  body, .section, .setup, header, .scenario-brief, .actions, .score-bar,
+  .evaluator-comments, .item-response, input, select, textarea, .btn,
+  .yn-btn, .checkbox, .gate-message, .timer-warning, .autocomplete-list {
+    transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Inter', system-ui, sans-serif;
+    background: var(--cream);
+    color: var(--navy);
+    line-height: 1.5;
+    min-height: 100vh;
+    padding: 24px 16px 80px;
+  }
+
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+
+  /* ── Scenario brief (collapsible card at top of checklist) ─── */
+  .scenario-brief {
+    background: var(--white);
+    border: 2px solid var(--navy);
+    border-radius: 18px;
+    box-shadow: 0 4px 0 var(--navy);
+    margin-bottom: 20px;
+    overflow: hidden;
+  }
+  .scenario-brief-header {
+    padding: 14px 18px;
+    background: var(--sky-light);
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 2px solid var(--navy);
+  }
+  .scenario-brief-header:hover { background: var(--sky); }
+  .scenario-brief-title {
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--navy);
+  }
+  .scenario-brief-tag {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--navy);
+    font-weight: 700;
+    margin-bottom: 2px;
+  }
+  .scenario-brief-toggle {
+    font-size: 11px;
+    color: var(--navy);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .scenario-brief-body {
+    padding: 18px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  .scenario-brief.collapsed .scenario-brief-body { display: none; }
+  .scenario-brief.collapsed .scenario-brief-header { border-bottom: none; }
+  .brief-card {
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--navy);
+  }
+  .brief-card-title {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--navy);
+    font-weight: 800;
+    margin-bottom: 8px;
+  }
+  .brief-card.full-width { grid-column: 1 / -1; }
+  .brief-vitals {
+    width: 100%;
+    font-size: 12px;
+    border-collapse: collapse;
+  }
+  .brief-vitals td {
+    padding: 5px 6px;
+    border-bottom: 1px dotted var(--rule);
+  }
+  .brief-vitals td:first-child {
+    color: var(--navy-soft);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-weight: 700;
+    width: 38%;
+  }
+  .brief-vitals td:last-child { font-weight: 700; color: var(--navy); }
+  .brief-hidden {
+    background: var(--amber-soft);
+    border: 2px solid var(--amber);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  .brief-hidden-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--amber);
+    font-weight: 800;
+    margin-bottom: 4px;
+  }
+  .brief-qa {
+    font-size: 12px;
+    margin-bottom: 4px;
+  }
+  .brief-qa .q { color: var(--navy-soft); font-style: italic; font-weight: 600; }
+  .brief-qa .a { margin-left: 4px; color: var(--navy); }
+
+  /* ── Inline patient response on checklist items ─────────────── */
+  /* Styled as quiet marginalia (sticky note feel), NOT as interactive elements.
+     No chunky border, no sky-blue background — those competed with the
+     checkboxes and read as "tappable." Pale cream + subtle left rule keeps
+     them informational and visually recessive. */
+  .item-response {
+    margin-left: 34px;
+    margin-top: 4px;
+    margin-bottom: 6px;
+    padding: 6px 12px 6px 14px;
+    background: var(--cream-soft);
+    border-left: 3px solid var(--navy-soft);
+    border-radius: 0 8px 8px 0;
+    font-size: 12.5px;
+    color: var(--navy-soft);
+    line-height: 1.45;
+    font-weight: 500;
+    font-style: italic;
+  }
+  .item-response::before {
+    content: '▸ ';
+    color: var(--navy-soft);
+    font-weight: 700;
+    font-style: normal;
+  }
+  .item.indent .item-response { margin-left: 52px; }
+  .item.conditional .item-response { margin-left: 28px; }
+
+  /* ── Header ────────────────────────────────────────────────── */
+  header {
+    background: var(--white, white);
+    border: 2px solid var(--navy);
+    border-radius: 20px;
+    box-shadow: 0 4px 0 var(--navy);
+    padding: 20px 24px;
+    margin-bottom: 28px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .brand-fish {
+    width: 56px; height: 56px; flex-shrink: 0;
+    user-select: none;
+    cursor: pointer;
+    transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .brand-fish:hover { transform: rotate(-8deg) scale(1.05); }
+  .brand-fish:active { transform: scale(0.92); transition-duration: 0.08s; }
+
+  .brand-text h1 {
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    line-height: 1.1;
+    color: var(--navy);
+  }
+  .brand-text .sub {
+    font-size: 11px;
+    color: var(--navy-soft);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-top: 4px;
+  }
+  .header-meta {
+    font-size: 12px;
+    color: var(--navy-soft);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    text-align: right;
+  }
+
+  /* Theme toggle button */
+  .header-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 10px;
+  }
+  .theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 14px;
+    border: 2px solid var(--navy);
+    border-radius: 999px;
+    background: var(--cream-soft);
+    color: var(--navy);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 2px 0 var(--navy);
+    transition: transform 0.08s, box-shadow 0.08s, background 0.15s;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .theme-toggle:hover { background: var(--sky-light); }
+  .theme-toggle:active { transform: translateY(2px); box-shadow: 0 0 0 var(--navy); }
+  .theme-icon { font-size: 14px; line-height: 1; }
+  .theme-label { font-size: 11px; }
+
+  /* ── Setup panel ───────────────────────────────────────────── */
+  .setup {
+    background: var(--white);
+    border: 2px solid var(--navy);
+    border-radius: 20px;
+    box-shadow: 0 4px 0 var(--navy);
+    padding: 24px;
+    margin-bottom: 24px;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 20px;
+  }
+  .setup-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+  .setup-field label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--navy-soft);
+    font-weight: 700;
+  }
+  .setup-field input,
+  .setup-field select {
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 12px 14px;
+    border: 2px solid var(--navy);
+    border-radius: 14px;
+    background: var(--white);
+    color: var(--navy);
+    line-height: 1.2;
+    width: 100%;
+    box-sizing: border-box;
+    min-width: 0;
+    box-shadow: 0 2px 0 var(--navy);
+    outline: none;
+  }
+  .setup-field input::placeholder { color: var(--navy-soft); opacity: 0.6; font-weight: 500; }
+  .setup-field select.auto-set {
+    background-color: var(--sky-light);
+    color: var(--navy);
+    font-weight: 700;
+    cursor: not-allowed;
+  }
+  .setup-field select {
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%232D2A6E' d='M6 8L0 0h12z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 16px center;
+    padding-right: 40px;
+    cursor: pointer;
+    text-overflow: ellipsis;
+  }
+  [data-theme="dark"] .setup-field select {
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23F4EDD3' d='M6 8L0 0h12z'/%3E%3C/svg%3E");
+  }
+  .autocomplete-wrap { width: 100%; }
+  .setup-field input:focus,
+  .setup-field select:focus {
+    background: var(--cream-soft);
+  }
+
+  /* ── Locked state ──────────────────────────────────────────── */
+  .setup-field.locked input,
+  .setup-field.locked select {
+    background-color: var(--cream-soft);
+    color: var(--navy-soft);
+    cursor: not-allowed;
+    pointer-events: none;
+    opacity: 0.7;
+  }
+  .setup-field.locked label::after {
+    content: ' 🔒';
+    font-size: 9px;
+    opacity: 0.6;
+  }
+
+  /* ── Autocomplete ──────────────────────────────────────────── */
+  .autocomplete-wrap { position: relative; }
+  .autocomplete-list {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    background: var(--white);
+    border: 2px solid var(--navy);
+    border-radius: 12px;
+    max-height: 240px;
+    overflow-y: auto;
+    z-index: 40;
+    display: none;
+    box-shadow: 0 4px 0 var(--navy), 0 8px 24px rgba(45, 42, 110, 0.15);
+  }
+  .autocomplete-list.show { display: block; }
+  .autocomplete-item {
+    padding: 8px 14px;
+    font-size: 14px;
+    cursor: pointer;
+    border-bottom: 1px solid var(--rule);
+    font-weight: 600;
+    color: var(--navy);
+  }
+  .autocomplete-item:last-child { border-bottom: none; }
+  .autocomplete-item:hover,
+  .autocomplete-item.active {
+    background: var(--sky-light);
+  }
+  .autocomplete-item .match {
+    background: var(--sky);
+    color: var(--navy);
+    font-weight: 800;
+    border-radius: 3px;
+    padding: 0 1px;
+  }
+
+  /* ── Gate message (when setup incomplete) ─────────────────── */
+  .gate-message {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    background: var(--white);
+    border: 2px dashed var(--navy);
+    border-radius: 20px;
+    padding: 32px 28px;
+    margin-bottom: 24px;
+  }
+  .gate-icon {
+    font-size: 32px;
+    opacity: 0.7;
+  }
+  .gate-title {
+    font-family: inherit;
+    font-size: 17px;
+    font-weight: 800;
+    color: var(--navy);
+    margin-bottom: 4px;
+  }
+  .gate-sub {
+    font-size: 12px;
+    color: var(--navy-soft);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-weight: 700;
+  }
+
+  /* ── Yes/No conditional toggle ─────────────────────────────── */
+  .conditional-controls {
+    display: flex;
+    gap: 4px;
+    flex-shrink: 0;
+    margin-left: auto;
+  }
+  .yn-btn {
+    min-width: 44px;
+    padding: 5px 12px;
+    border: 2px solid var(--navy);
+    border-radius: 999px;
+    background: var(--white);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    color: var(--navy);
+    transition: all 0.08s;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    box-shadow: 0 2px 0 var(--navy);
+  }
+  .yn-btn:hover { background: var(--cream); }
+  .yn-btn:active { transform: translateY(2px); box-shadow: 0 0 0 var(--navy); }
+  .yn-btn.yes-active {
+    background: var(--green);
+    color: white;
+  }
+  .yn-btn.no-active {
+    background: var(--red);
+    color: white;
+  }
+  .item.conditional {
+    align-items: center;
+  }
+  .item.conditional .checkbox { display: none; }
+  .item.conditional .item-text {
+    color: var(--navy);
+    font-style: italic;
+  }
+  .item.conditional .item-text::before {
+    content: '⟡ ';
+    color: var(--sky-deep);
+    font-style: normal;
+  }
+
+  /* ── Score bar (sticky) ────────────────────────────────────── */
+  .score-bar {
+    position: sticky;
+    top: 8px;
+    background: var(--navy);
+    color: white;
+    padding: 16px 22px;
+    margin-bottom: 24px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    z-index: 50;
+    border: 2px solid var(--navy);
+    border-radius: 18px;
+    box-shadow: 0 4px 0 var(--navy);
+  }
+  /* In dark mode, --navy is cream — score bar would invert to bright. Pin it
+     to a dark accent color instead so the bar stays prominently "navy-bar-ish". */
+  [data-theme="dark"] .score-bar {
+    background: #0E0C2E;
+    color: var(--navy);
+    border-color: var(--navy);
+    box-shadow: 0 4px 0 var(--navy);
+  }
+  [data-theme="dark"] .score-label { color: rgba(244, 237, 211, 0.7); }
+  [data-theme="dark"] .score-value { color: var(--navy); }
+  .score-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .score-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: rgba(255,255,255,0.7);
+    font-weight: 700;
+  }
+  .score-value {
+    font-family: inherit;
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1;
+    color: white;
+    font-variant-numeric: tabular-nums;
+  }
+  .score-value.danger { color: #FFB5B5; }
+  .score-value.warn { color: #FFD89A; }
+  .score-value.good { color: #B5E8C8; }
+  #timerValue {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+  }
+  #timerLabel {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .timer-mini-btn {
+    background: rgba(255,255,255,0.12);
+    border: 1px solid rgba(255,255,255,0.2);
+    color: rgba(255,255,255,0.7);
+    font-size: 10px;
+    width: 18px;
+    height: 18px;
+    line-height: 1;
+    padding: 0;
+    cursor: pointer;
+    border-radius: 2px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.1s;
+  }
+  .timer-mini-btn:hover {
+    background: rgba(255,255,255,0.25);
+    color: white;
+  }
+  .timer-mini-btn.paused-state {
+    background: var(--amber);
+    border-color: var(--amber);
+    color: white;
+  }
+
+  /* ── Scenario editor modal (triple-click the fish) ─────────── */
+  .editor-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    animation: fadeIn 0.18s ease-out;
+    padding: 24px;
+  }
+  .editor-modal {
+    background: var(--white);
+    border: 2px solid var(--navy);
+    border-radius: 20px;
+    box-shadow: 0 6px 0 var(--navy);
+    padding: 24px;
+    max-width: 900px;
+    width: 100%;
+    max-height: 90vh;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .editor-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .editor-title {
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--navy);
+  }
+  .editor-subtitle {
+    font-size: 11px;
+    color: var(--navy-soft);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-weight: 700;
+    margin-top: 4px;
+  }
+  .editor-hint {
+    background: var(--cream-soft);
+    border-left: 3px solid var(--sky-deep);
+    padding: 10px 14px;
+    border-radius: 0 10px 10px 0;
+    font-size: 12px;
+    color: var(--navy);
+    line-height: 1.5;
+  }
+  .editor-textarea {
+    width: 100%;
+    flex: 1;
+    min-height: 360px;
+    padding: 14px;
+    border: 2px solid var(--navy);
+    border-radius: 12px;
+    background: var(--cream-soft);
+    color: var(--navy);
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.5;
+    resize: vertical;
+    outline: none;
+    box-shadow: 0 2px 0 var(--navy);
+    white-space: pre;
+    overflow: auto;
+  }
+  .editor-error {
+    background: var(--red-soft);
+    border: 2px solid var(--red);
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 12px;
+    color: var(--navy);
+    font-weight: 600;
+    display: none;
+  }
+  .editor-error.show { display: block; }
+  .editor-actions {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .editor-actions .spacer { flex: 1; }
+
+  /* ── Timer warning popup (half-time / two-minute) ──────────── */
+  .timer-warning-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    animation: fadeIn 0.18s ease-out;
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  .timer-warning {
+    background: var(--white);
+    border: 3px solid var(--amber);
+    border-radius: 20px;
+    padding: 28px 36px;
+    max-width: 420px;
+    text-align: center;
+    box-shadow: 0 6px 0 var(--amber), 0 14px 36px rgba(45, 42, 110, 0.25);
+  }
+  .timer-warning.red {
+    border-color: var(--red);
+    box-shadow: 0 6px 0 var(--red), 0 14px 36px rgba(45, 42, 110, 0.25);
+  }
+  .timer-warning-title {
+    font-family: inherit;
+    font-size: 28px;
+    font-weight: 800;
+    color: var(--amber);
+    margin-bottom: 8px;
+    letter-spacing: -0.01em;
+  }
+  .timer-warning.red .timer-warning-title { color: var(--red); }
+  .timer-warning-body {
+    font-size: 14px;
+    color: var(--navy);
+    margin-bottom: 18px;
+    line-height: 1.5;
+    font-weight: 500;
+  }
+  .timer-warning-btn {
+    background: var(--navy);
+    color: white;
+    border: 2px solid var(--navy);
+    border-radius: 999px;
+    padding: 10px 24px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    box-shadow: 0 3px 0 var(--navy);
+    transition: transform 0.08s, box-shadow 0.08s;
+  }
+  .timer-warning-btn:hover { background: var(--navy-soft); }
+  .timer-warning-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--navy); }
+
+  /* ── Sections ──────────────────────────────────────────────── */
+  .section {
+    background: var(--white);
+    border: 2px solid var(--navy);
+    border-radius: 18px;
+    box-shadow: 0 4px 0 var(--navy);
+    margin-bottom: 16px;
+    overflow: hidden;
+  }
+  .section-header {
+    padding: 14px 20px;
+    background: var(--sky-light);
+    border-bottom: 2px solid var(--navy);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+    user-select: none;
+  }
+  .section-header:hover { background: var(--sky); }
+  .section-header h2 {
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    font-size: 17px;
+    font-weight: 800;
+    color: var(--navy);
+    letter-spacing: -0.01em;
+  }
+  .section-progress {
+    font-size: 12px;
+    color: var(--navy);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .section-header-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  /* Small pill buttons in section headers (All / ½ / Exclude) */
+  .select-all-btn, .exclude-btn {
+    padding: 5px 12px;
+    border: 2px solid var(--navy);
+    border-radius: 999px;
+    background: var(--white);
+    color: var(--navy);
+    font-family: inherit;
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+    line-height: 1.2;
+    transition: all 0.1s;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    box-shadow: 0 2px 0 var(--navy);
+  }
+  .select-all-btn:hover { background: var(--green-soft); }
+  .select-all-btn:active, .exclude-btn:active {
+    transform: translateY(2px);
+    box-shadow: 0 0 0 var(--navy);
+  }
+  .half-credit-btn {
+    width: 26px;
+    height: 26px;
+    border: 2px solid var(--navy);
+    background: var(--white);
+    color: var(--navy);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+    line-height: 1;
+    padding: 0;
+    transition: all 0.1s;
+    border-radius: 50%;
+    box-shadow: 0 2px 0 var(--navy);
+  }
+  .half-credit-btn:hover { background: var(--amber-soft); }
+  .half-credit-btn:active {
+    transform: translateY(2px);
+    box-shadow: 0 0 0 var(--navy);
+  }
+  .half-credit-btn.active {
+    background: var(--amber);
+    color: white;
+  }
+  .section.half-credit {
+    background: var(--cream-soft);
+    border-color: var(--amber);
+    box-shadow: 0 4px 0 var(--amber);
+  }
+  .section.half-credit .section-header {
+    background: var(--amber-soft);
+    border-bottom-color: var(--amber);
+  }
+  .section.half-credit .section-progress { color: var(--amber); }
+
+  .exclude-btn:hover { background: var(--cream); }
+  .exclude-btn.active {
+    background: var(--navy-soft);
+    color: white;
+  }
+  .section.excluded {
+    opacity: 0.65;
+    background: var(--cream-soft);
+    border-color: var(--navy-soft);
+    box-shadow: 0 4px 0 var(--navy-soft);
+  }
+  .section.excluded .section-header {
+    background: var(--cream);
+    border-bottom-color: var(--navy-soft);
+  }
+  .section.excluded .section-progress {
+    color: var(--navy-soft);
+    text-decoration: line-through;
+  }
+  .section.excluded .section-header h2::after {
+    content: ' · not scored';
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--navy-soft);
+    font-weight: 700;
+    margin-left: 8px;
+  }
+  .section-body {
+    padding: 16px 20px 20px;
+  }
+  .section.collapsed .section-body { display: none; }
+
+  .subsection {
+    margin-top: 14px;
+  }
+  .subsection-title {
+    font-family: inherit;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--navy-soft);
+    font-weight: 700;
+    padding: 8px 0 4px;
+    border-bottom: 1px dotted var(--rule);
+    margin-bottom: 8px;
+  }
+
+  /* ── Subgroup (Skin / Pulse / etc inside Circulation) ─────── */
+  .subgroup-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 10px 0 4px 0;
+    padding: 6px 10px;
+    background: var(--cream);
+    border: 1.5px solid var(--navy);
+    border-radius: 10px;
+  }
+  .subgroup-title {
+    font-family: inherit;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--navy);
+    font-weight: 800;
+  }
+  .subgroup-all-btn {
+    font-size: 9px !important;
+    padding: 3px 10px !important;
+  }
+
+  /* ── Checklist items ───────────────────────────────────────── */
+  .item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 8px 6px;
+    cursor: pointer;
+    border-radius: 8px;
+    transition: background 0.1s;
+  }
+  .item:hover { background: var(--cream-soft); }
+  .item.indent { padding-left: 24px; }
+  .item.indent-2 { padding-left: 48px; }
+
+  .checkbox {
+    width: 22px;
+    height: 22px;
+    border: 2px solid var(--navy);
+    border-radius: 7px;
+    background: var(--white);
+    flex-shrink: 0;
+    margin-top: 1px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s;
+    box-shadow: 0 2px 0 var(--navy);
+  }
+  .item.checked .checkbox {
+    background: var(--green);
+  }
+  .item.checked .checkbox::after {
+    content: '✓';
+    color: white;
+    font-size: 15px;
+    font-weight: 800;
+    line-height: 1;
+  }
+  .item-text {
+    font-size: 14px;
+    color: var(--navy);
+    flex: 1;
+    font-weight: 500;
+  }
+  .item.checked .item-text {
+    color: var(--navy-soft);
+  }
+  .item-note {
+    font-size: 11px;
+    color: var(--navy-soft);
+    font-weight: 600;
+    margin-left: 6px;
+  }
+
+  /* ── Critical fails ────────────────────────────────────────── */
+  .crit-section { border-color: var(--red); box-shadow: 0 4px 0 var(--red); }
+  .crit-section .section-header {
+    background: var(--red-soft);
+    border-bottom-color: var(--red);
+  }
+  .crit-section .section-header h2 { color: var(--red); }
+  .crit-section .section-progress { color: var(--red); }
+
+  .crit-item .checkbox {
+    border-color: var(--red);
+  }
+  .crit-item.checked .checkbox {
+    background: var(--red);
+    border-color: var(--red);
+  }
+  .crit-warning {
+    background: var(--red-soft);
+    border: 2px solid var(--red);
+    border-radius: 10px;
+    padding: 10px 14px;
+    margin-bottom: 12px;
+    font-size: 12px;
+    color: var(--navy);
+    font-weight: 600;
+  }
+
+  /* ── Evaluator comments ───────────────────────────────────── */
+  .evaluator-comments {
+    background: var(--white);
+    border: 2px solid var(--navy);
+    border-radius: 18px;
+    box-shadow: 0 4px 0 var(--navy);
+    padding: 20px 22px;
+    margin-top: 24px;
+  }
+  .evaluator-comments label {
+    display: block;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--navy-soft);
+    margin-bottom: 10px;
+    font-weight: 700;
+  }
+  .evaluator-comments .comment-hint {
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 10px;
+    color: var(--navy-soft);
+    font-style: italic;
+    font-weight: 500;
+  }
+  .evaluator-comments textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 14px;
+    border: 2px solid var(--navy);
+    border-radius: 12px;
+    background: var(--white);
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--navy);
+    font-weight: 500;
+    resize: vertical;
+    min-height: 80px;
+    box-shadow: 0 2px 0 var(--navy);
+    outline: none;
+  }
+  .evaluator-comments textarea:focus { background: var(--cream-soft); }
+
+  /* ── Action bar ────────────────────────────────────────────── */
+  .actions {
+    display: flex;
+    gap: 14px;
+    margin-top: 24px;
+    padding: 18px 20px;
+    background: var(--white);
+    border: 2px solid var(--navy);
+    border-radius: 18px;
+    box-shadow: 0 4px 0 var(--navy);
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .btn {
+    padding: 11px 22px;
+    border: 2px solid var(--navy);
+    border-radius: 999px;
+    background: var(--white);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.15s;
+    color: var(--navy);
+    box-shadow: 0 3px 0 var(--navy);
+    white-space: nowrap;
+  }
+  .btn:hover {
+    background: var(--cream);
+  }
+  .btn:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 var(--navy);
+  }
+  .btn-primary {
+    background: var(--sky);
+    color: var(--navy);
+  }
+  .btn-primary:hover {
+    background: var(--sky-deep);
+    color: white;
+  }
+  .btn-danger {
+    background: var(--red-soft);
+    color: var(--navy);
+  }
+  .btn-danger:hover {
+    background: var(--red);
+    color: white;
+  }
+
+  .btn-override {
+    margin-left: auto;
+    padding: 8px 16px;
+    font-size: 11px;
+    border-radius: 999px;
+    border-width: 2px;
+    border-color: var(--navy);
+    background: var(--white);
+    color: var(--navy);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    box-shadow: 0 2px 0 var(--navy);
+  }
+  .btn-override:hover {
+    background: var(--amber-soft);
+  }
+  .btn-override.active-pass {
+    background: var(--green);
+    color: white;
+  }
+  .btn-override.active-pass:hover {
+    background: var(--green);
+    color: white;
+  }
+  .btn-override.active-fail {
+    background: var(--red);
+    color: white;
+  }
+  .btn-override.active-fail:hover {
+    background: var(--red);
+    color: white;
+  }
+
+  /* ── Responsive ────────────────────────────────────────────── */
+  @media (max-width: 640px) {
+    .setup { grid-template-columns: 1fr; }
+    .score-bar { grid-template-columns: 1fr 1fr; gap: 8px; }
+    .brand-text h1 { font-size: 20px; }
+    body { padding: 16px 12px 60px; }
+  }
+
+  @media print {
+    body { background: var(--white); padding: 0; }
+    .actions, .score-bar, .gate-message { display: none; }
+    .section { page-break-inside: avoid; }
+  }
+</style>
+<style>
+  .password-overlay {
+    position: fixed;
+    inset: 0;
+    background: var(--cream);
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .password-card {
+    background: var(--white);
+    border: 2px solid var(--navy);
+    border-radius: 20px;
+    box-shadow: 0 4px 0 var(--navy);
+    padding: 32px 36px;
+    max-width: 380px;
+    width: 100%;
+    text-align: center;
+  }
+  .password-card-title {
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--navy);
+    margin-bottom: 6px;
+  }
+  .password-card-sub {
+    font-size: 11px;
+    color: var(--navy-soft);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-weight: 700;
+    margin-bottom: 20px;
+  }
+  .password-input {
+    width: 100%;
+    padding: 12px 16px;
+    border: 2px solid var(--navy);
+    border-radius: 14px;
+    background: var(--cream-soft);
+    color: var(--navy);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    box-shadow: 0 2px 0 var(--navy);
+    outline: none;
+    margin-bottom: 12px;
+    box-sizing: border-box;
+  }
+  .password-submit {
+    width: 100%;
+    padding: 11px 22px;
+    border: 2px solid var(--navy);
+    border-radius: 999px;
+    background: var(--sky);
+    color: var(--navy);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 3px 0 var(--navy);
+  }
+  .password-submit:hover { background: var(--sky-deep); color: white; }
+  .password-error {
+    color: var(--red);
+    font-size: 12px;
+    font-weight: 600;
+    margin-top: 8px;
+    min-height: 14px;
+  }
+</style>
+<style>
+  /* ── Reset modal (appears when Reset is clicked with work in progress) ── */
+  .reset-modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    animation: fadeIn 0.18s ease-out;
+    padding: 24px;
+  }
+  .reset-modal {
+    background: var(--white);
+    border: 2px solid var(--navy);
+    border-radius: 20px;
+    box-shadow: 0 6px 0 var(--navy), 0 14px 36px rgba(45, 42, 110, 0.25);
+    padding: 28px 32px;
+    max-width: 460px;
+    width: 100%;
+  }
+  .reset-modal-icon {
+    font-size: 36px;
+    text-align: center;
+    margin-bottom: 8px;
+    line-height: 1;
+  }
+  .reset-modal-title {
+    font-family: inherit;
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--navy);
+    text-align: center;
+    margin-bottom: 8px;
+    letter-spacing: -0.01em;
+  }
+  .reset-modal-body {
+    font-size: 13.5px;
+    color: var(--navy-soft);
+    text-align: center;
+    margin-bottom: 22px;
+    line-height: 1.55;
+    font-weight: 500;
+  }
+  .reset-modal-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .reset-modal-btn {
+    padding: 12px 18px;
+    border: 2px solid var(--navy);
+    border-radius: 14px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 3px 0 var(--navy);
+    transition: transform 0.08s, box-shadow 0.08s, background 0.15s;
+    text-align: center;
+    line-height: 1.3;
+    color: var(--navy);
+    background: var(--white);
+  }
+  .reset-modal-btn:hover { background: var(--cream); }
+  .reset-modal-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--navy); }
+  .reset-modal-btn .btn-sub {
+    display: block;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--navy-soft);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-top: 3px;
+  }
+  .reset-modal-btn-primary {
+    background: var(--sky);
+    color: var(--navy);
+  }
+  .reset-modal-btn-primary:hover {
+    background: var(--sky-deep);
+    color: white;
+  }
+  .reset-modal-btn-primary:hover .btn-sub {
+    color: rgba(255, 255, 255, 0.85);
+  }
+  .reset-modal-btn-danger {
+    background: var(--red-soft);
+    color: var(--navy);
+    border-color: var(--red);
+    box-shadow: 0 3px 0 var(--red);
+  }
+  .reset-modal-btn-danger:hover {
+    background: var(--red);
+    color: white;
+  }
+  .reset-modal-btn-danger:hover .btn-sub {
+    color: rgba(255, 255, 255, 0.85);
+  }
+  .reset-modal-btn-danger:active {
+    box-shadow: 0 1px 0 var(--red);
+  }
+  .reset-modal-btn-ghost {
+    background: transparent;
+    border-color: var(--navy-soft);
+    color: var(--navy-soft);
+    box-shadow: 0 2px 0 var(--navy-soft);
+  }
+  .reset-modal-btn-ghost:hover {
+    background: var(--cream-soft);
+    color: var(--navy);
+  }
+  .reset-modal-btn-ghost:active {
+    box-shadow: 0 0 0 var(--navy-soft);
+  }
+</style>
+<style>
+  /* ── Evaluator section notes (sticky-note style) ── */
+  .section-note-btn {
+    background: var(--white);
+    border: 2px solid var(--navy);
+    color: var(--navy);
+    padding: 5px 10px;
+    border-radius: 10px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 2px 0 var(--navy);
+    transition: transform 0.08s, box-shadow 0.08s;
+    line-height: 1;
+  }
+  .section-note-btn:hover { background: #FFF8C4; }
+  .section-note-btn:active { transform: translateY(1px); box-shadow: 0 1px 0 var(--navy); }
+  .section-note-btn.has-note {
+    background: #FFE873;
+    border-color: #B8860B;
+    color: #5C4A0E;
+    box-shadow: 0 2px 0 #B8860B;
+  }
+  .section-note-btn.has-note:hover { background: #FFD936; }
+  .section-note-btn.has-note:active { box-shadow: 0 1px 0 #B8860B; }
+  .section-note-display {
+    margin: 4px 12px 10px 12px;
+    padding: 10px 14px;
+    background: #FFF8C4;
+    border: 2px solid #B8860B;
+    border-radius: 10px;
+    box-shadow: 0 2px 0 #B8860B;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-style: italic;
+    color: #4A3D0A;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    line-height: 1.5;
+    transform: rotate(-0.3deg);
+  }
+  .section-note-display::before {
+    content: '📝';
+    flex-shrink: 0;
+    font-style: normal;
+    line-height: 1.4;
+  }
+  .section-note-text {
+    flex: 1;
+    cursor: pointer;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .section-note-delete {
+    background: transparent;
+    border: none;
+    color: #B8860B;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 800;
+    padding: 0 4px;
+    line-height: 1;
+    flex-shrink: 0;
+    font-family: inherit;
+  }
+  .section-note-delete:hover { color: #9D0208; }
+  .section-note-editor {
+    margin: 4px 12px 10px 12px;
+    padding: 10px 12px;
+    background: #FFF8C4;
+    border: 2px solid #B8860B;
+    border-radius: 10px;
+    box-shadow: 0 2px 0 #B8860B;
+  }
+  .section-note-editor textarea {
+    width: 100%;
+    border: 1.5px solid var(--navy-soft);
+    border-radius: 6px;
+    padding: 8px;
+    font-family: inherit;
+    font-size: 12.5px;
+    color: var(--navy);
+    background: rgba(255,255,255,0.7);
+    resize: vertical;
+    min-height: 60px;
+    box-sizing: border-box;
+  }
+  .section-note-editor textarea:focus {
+    outline: 2px solid var(--navy);
+    outline-offset: -2px;
+  }
+  .section-note-editor-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+    margin-top: 8px;
+  }
+  .section-note-editor-btn {
+    padding: 6px 12px;
+    border: 2px solid var(--navy);
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 2px 0 var(--navy);
+    background: var(--white);
+    color: var(--navy);
+  }
+  .section-note-editor-btn-primary {
+    background: var(--sky);
+  }
+  .section-note-editor-btn:hover { background: var(--cream); }
+  .section-note-editor-btn-primary:hover { background: var(--sky-deep); color: white; }
+  .section-note-editor-btn:active {
+    transform: translateY(1px);
+    box-shadow: 0 1px 0 var(--navy);
+  }
+</style>
+<link rel="icon" type="image/png" href="nemo_logo.png">
+</head>
+<body>
+<div style="background:#E8A33D;color:#1A0E33;text-align:center;padding:10px 16px;font:600 14px/1.4 Inter,system-ui,sans-serif;">
+  DEMO of NEMO's psychomotor skills tester &mdash; two sample scenarios and made-up names; nothing is saved.
+  <span style="font-weight:400">The real tool, with the full scenario set, is for NEMO evaluators only.</span>
+</div>
+<div id="loadError" style="display:none;position:fixed;top:0;left:0;right:0;z-index:10000;background:#9D0208;color:white;padding:14px 22px;font-family:Inter,system-ui,sans-serif;font-size:13px;font-weight:600;line-height:1.5;box-shadow:0 4px 12px rgba(0,0,0,0.3);">
+  <div style="max-width:1100px;margin:0 auto;">
+    <strong style="font-size:14px;display:block;margin-bottom:4px;">⚠ Tool failed to load</strong>
+    <span id="loadErrorMsg" style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;opacity:0.95;"></span>
+    <div style="font-size:11px;opacity:0.85;margin-top:6px;">The JavaScript hit a syntax error before the page could finish loading. Fix it on GitHub, hard-refresh.</div>
+  </div>
+</div>
+<div class="container">
+
+  <header>
+    <div class="brand">
+      <svg class="brand-fish" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M 12 50 Q 4 30 18 32 Q 22 50 18 68 Q 4 70 12 50 Z" fill="#7FCBE8" stroke="#2D2A6E" stroke-width="3" stroke-linejoin="round"/>
+        <ellipse cx="55" cy="50" rx="33" ry="26" fill="#7FCBE8" stroke="#2D2A6E" stroke-width="3"/>
+        <path d="M 38 26 Q 32 50 38 74 L 48 72 Q 42 50 48 28 Z" fill="#FBF6DC"/>
+        <path d="M 70 28 Q 76 50 70 72 L 80 65 Q 84 50 80 35 Z" fill="#FBF6DC"/>
+        <ellipse cx="55" cy="50" rx="33" ry="26" fill="none" stroke="#2D2A6E" stroke-width="3"/>
+        <path d="M 50 74 Q 54 82 60 74 Z" fill="#7FCBE8" stroke="#2D2A6E" stroke-width="2.5" stroke-linejoin="round"/>
+        <circle cx="72" cy="46" r="5" fill="#FFFFFF" stroke="#2D2A6E" stroke-width="2"/>
+        <circle cx="73" cy="46" r="2.5" fill="#2D2A6E"/>
+        <circle cx="74" cy="45" r="0.8" fill="#FFFFFF"/>
+        <path d="M 67 56 Q 72 60 77 56" fill="none" stroke="#2D2A6E" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <div class="brand-text">
+        <h1>NEMO Psychomotor Assessment Tool</h1>
+        <div class="sub">Northwestern Emergency Medical Organization</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="header-meta" id="dateDisplay"></div>
+    </div>
+  </header>
+
+  <!-- Setup -->
+  <div class="setup">
+    <div class="setup-field">
+      <label for="candidateName">Candidate Name</label>
+      <div class="autocomplete-wrap">
+        <input type="text" id="candidateName" placeholder="Last, First or start typing…" autocomplete="off">
+        <div class="autocomplete-list" id="acList"></div>
+      </div>
+    </div>
+    <div class="setup-field">
+      <label for="evaluatorName">Evaluator</label>
+      <div class="autocomplete-wrap">
+        <input type="text" id="evaluatorName" placeholder="Last, First or start typing…" autocomplete="off">
+        <div class="autocomplete-list" id="evList"></div>
+      </div>
+    </div>
+    <div class="setup-field">
+      <label for="modeSelect">Scenario</label>
+      <select id="modeSelect">
+        <option value="">— Select scenario —</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Optional complaint branch row, shown only when assessment is selected -->
+  <div class="setup setup-row-2" id="complaintRow" style="display:none;">
+    <div class="setup-field" style="grid-column: 1 / -1;">
+      <label for="complaintSelect" id="complaintLabel">Chief Complaint Branch</label>
+      <select id="complaintSelect">
+        <option value="">— Select complaint branch —</option>
+        <option value="respiratory">Respiratory</option>
+        <option value="cardiac">Cardiac</option>
+        <option value="neurological">Neurological</option>
+        <option value="anaphylaxis">Anaphylaxis</option>
+        <option value="abdominal">Abdominal</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Gate message (shown when setup incomplete) -->
+  <div id="gateMessage" class="gate-message">
+    <div class="gate-icon">🔒</div>
+    <div>
+      <div class="gate-title">Complete the setup above to begin</div>
+      <div class="gate-sub" id="gateSub">Fill in candidate, evaluator, and assessment.</div>
+    </div>
+  </div>
+
+  <!-- Score bar -->
+  <div class="score-bar">
+    <div class="score-cell">
+      <div class="score-label">Items Scored</div>
+      <div class="score-value" id="itemsCount">0 / 0</div>
+    </div>
+    <div class="score-cell">
+      <div class="score-label">Base Points</div>
+      <div class="score-value" id="basePoints">0%</div>
+    </div>
+    <div class="score-cell">
+      <div class="score-label" id="timerLabel">Timer
+        <button class="timer-mini-btn" id="timerPauseBtn" onclick="toggleTimerPause()" title="Pause/resume timer">⏸</button>
+        <button class="timer-mini-btn" id="timerResetBtn" onclick="resetTimer()" title="Reset timer to 15:00">↻</button>
+      </div>
+      <div class="score-value good" id="timerValue">15:00</div>
+    </div>
+    <div class="score-cell">
+      <div class="score-label">Final Score</div>
+      <div class="score-value good" id="finalScore">0%</div>
+    </div>
+  </div>
+
+  <!-- Two-panel layout: checklist + scenario reference -->
+  <div id="gradingLayout">
+    <div id="checklist"></div>
+  </div>
+
+  <!-- Evaluator comment box (sits above action bar) -->
+  <div class="evaluator-comments" id="evaluatorCommentsWrap">
+    <label for="evaluatorComments">
+      Evaluator Comments
+      <span class="comment-hint">— optional notes, included at the bottom of the PDF</span>
+    </label>
+    <textarea id="evaluatorComments" rows="4" placeholder="Notes on candidate performance, areas for improvement, situational context, etc."></textarea>
+  </div>
+
+  <!-- Action bar -->
+  <div class="actions" id="actionBar">
+    <button class="btn btn-primary" onclick="scoreAndExport()">Score</button>
+    <button class="btn btn-danger" onclick="resetAll()">Reset</button>
+    <button class="btn btn-override" id="overrideBtn" onclick="toggleOverride()" title="Manually flip the pass/fail verdict">
+      <span id="overrideLabel">Override: off</span>
+    </button>
+  </div>
+
+</div>
+
+<script src="checklists.js"></script>
+<!-- DEMO: two made-up sample scenarios (scenarios.js in this folder), not the real exam scenarios. -->
+<script src="scenarios.js"></script>
+<script>
+/* ─────────────────────────────────────────────────────────────
+   CLOUD SAVE CONFIG
+
+   The tool can optionally POST a JSON summary of each scored trial to a
+   Google Apps Script web app endpoint, which appends a row to a Google
+   Sheet. Setup instructions live in the README — to enable:
+
+     1. Set CLOUD_SAVE_URL below to the deployed Apps Script web app URL.
+     2. Set CLOUD_SAVE_SECRET to a string of your choice; the Apps Script
+        must check for this same value before appending. This prevents
+        random people from spamming your sheet.
+
+   Leave CLOUD_SAVE_URL empty ('') to disable. Score still works locally;
+   the PDF still downloads — only the row-to-Sheet step is skipped.
+
+   Failure is non-blocking: if the network is offline or the Apps Script
+   is misconfigured, the evaluator sees a small warning in the toast but
+   PDF and reset still complete normally.
+   ───────────────────────────────────────────────────────────── */
+
+const CLOUD_SAVE_URL = '';   // DEMO: saving is off // <-- paste your Apps Script /exec URL here
+const CLOUD_SAVE_SECRET = '';
+
+/* ─────────────────────────────────────────────────────────────
+   DATA: Skill sheets
+   ───────────────────────────────────────────────────────────── */
+
+// MEDICAL_SHEET and TRAUMA_SHEET are defined in checklists.js.
+
+const ROSTER = [   // DEMO: made-up names
+  "Alex Rivera", "Jordan Lee", "Sam Patel", "Taylor Brooks", "Morgan Chen",
+  "Casey Nguyen", "Riley Johnson", "Jamie Okafor", "Avery Kim", "Quinn Martinez"
+];
+
+const EVALUATORS = [   // DEMO: made-up names
+  "Demo Evaluator", "Pat Morgan", "Chris Taylor"
+];
+
+// SCENARIOS is defined in scenarios.js (DEMO: two sample scenarios).
+
+const CRITICAL_FAILS = [
+  'Failure to ensure scene safety prior to approaching patient',
+  'Failure to take or verbalize appropriate BSI/PPE precautions',
+  'Failure to initiate or call for transport within the 15-minute time limit',
+  'Failure to provide appropriate oxygen therapy',
+  'Failure to appropriately manage ABCs (airway, breathing, circulation)',
+  'Orders a dangerous or inappropriate intervention',
+  'Failure to provide accurate verbal report to receiving facility',
+  'Failure to manage the patient as a competent EMT',
+  'Exhibits unacceptable/unprofessional behavior with patient or other personnel'
+];
+
+/* ─────────────────────────────────────────────────────────────
+   STATE
+   ───────────────────────────────────────────────────────────── */
+
+let currentMode = null; // null until selected
+let currentScenario = null;
+let currentComplaint = null; // for medical
+let checkedItems = new Set();
+let checkedCrits = new Set();
+let conditionalAnswers = new Map(); // itemKey -> 'yes' | 'no'
+let halfCreditSections = new Set(); // sectionKeys flagged for half-credit
+let excludedSections = new Set(); // sectionKeys excluded from scoring entirely
+let sectionNotes = new Map(); // sectionKey -> note text (evaluator annotations)
+let setupLocked = false;
+let briefCollapsed = false; // persists across renderChecklist() rebuilds
+let overrideVerdict = null; // null = use computed, 'pass' = force pass, 'fail' = force fail
+
+// Timer state — counts DOWN from 15:00 once the first item is checked.
+// At 0:00, it keeps going as negatives (−0:01, −1:23, etc.) like a rocket
+// launch, so the evaluator can see how far over the limit the candidate went.
+// Crossing zero auto-flags the rubric's transport-limit critical fail, but
+// grading continues — the candidate isn't cut off.
+const TIMER_LIMIT = 15 * 60; // seconds
+const TIMER_HALF = 7 * 60 + 30; // 7:30 left = half-time warning checkpoint
+const TIMER_TWO_MIN = 2 * 60;   // 2:00 left = two-minute warning
+let timerSecondsLeft = TIMER_LIMIT; // can go negative past zero
+let timerInterval = null;
+let timerStarted = false;
+let timerExpired = false;
+let timerPaused = false;
+let halfTimeWarned = false;
+let twoMinWarned = false;
+
+// Sections eligible for the "out of order" half-credit toggle:
+// trauma secondary survey by body region, and all chief-complaint-branch sections
+function isHalfCreditEligible(sectionTitle) {
+  if (/Secondary —/.test(sectionTitle)) return true;
+  // Any complaint-branch section: "Respiratory — ...", "Cardiac — ...", etc.
+  if (/^(Respiratory|Cardiac|Neuro|Anaphylaxis|Abdominal) —/.test(sectionTitle)) return true;
+  return false;
+}
+
+// Sections that the evaluator can optionally exclude from scoring entirely.
+// Lets them skip OPQRST and SAMPLE/AMPLE when the candidate's program doesn't
+// score these or when they're collected by a separate party.
+function isExcludableSection(sectionTitle) {
+  if (/^History — OPQRST/.test(sectionTitle)) return true;
+  if (/^AMPLE/.test(sectionTitle) || /^History — AMPLE/.test(sectionTitle)) return true;
+  return false;
+}
+
+// Human label for the current scenario (used in PDF + filename).
+// Practice → "Practice"; otherwise → "Scenario N".
+function scenarioLabel() {
+  return `Scenario ${currentScenario}`;
+}
+function scenarioFileTag() {
+  return `S${currentScenario}`;
+}
+
+// Walk a section's items in order and yield {item, flatIndex, subgroupTitle}
+// for every leaf item, including those nested inside subgroups. The flatIndex
+// is sequential across the entire section so item keys stay consistent.
+function flattenSectionItems(section) {
+  const out = [];
+  let idx = 0;
+  section.items.forEach(item => {
+    if (item && typeof item === 'object' && item.subgroup) {
+      item.items.forEach(subItem => {
+        out.push({ item: subItem, flatIndex: idx++, subgroupTitle: item.subgroup });
+      });
+    } else {
+      out.push({ item, flatIndex: idx++, subgroupTitle: null });
+    }
+  });
+  return out;
+}
+
+// Get the list of subgroups in a section with their flat-index ranges,
+// so we can build subgroup headers and per-subgroup All buttons.
+function getSubgroups(section) {
+  const groups = [];
+  let idx = 0;
+  section.items.forEach(item => {
+    if (item && typeof item === 'object' && item.subgroup) {
+      const startIdx = idx;
+      item.items.forEach(() => idx++);
+      groups.push({ title: item.subgroup, startIdx, endIdx: idx - 1, items: item.items });
+    } else {
+      idx++;
+    }
+  });
+  return groups;
+}
+
+// Detect items whose performance is conditional on the scenario.
+// These get a Yes/No toggle instead of a checkbox: unset = N/A (excluded
+// from total), Yes = point earned, No = point missed.
+function isConditional(text) {
+  // Items starting with "If " (treatment branches like "If wheezing →...")
+  if (/^If\s/i.test(text)) return true;
+  // Items containing "if needed", "if so", "if fracture", "if indicated"
+  if (/\bif (needed|so|fracture|indicated|hypoglycemic|wheezing|anaphylactic|male|female|alert|shock|risky|possible)\b/i.test(text)) return true;
+  // BGL is only run when neuro/diabetic findings warrant it
+  if (/^Blood glucose level$/i.test(text)) return true;
+  // Bleeding control only matters if there's bleeding
+  if (/^Assess\/control major bleeding$/i.test(text)) return true;
+  // Trauma treatment items — only relevant when injury / bleeding is present.
+  // Matches both old plain form ("Treatment: control bleeding") and new region-
+  // prefixed form ("Treatment: chest — control bleeding", "Treatment: lower ext — bandage", etc.)
+  if (/^Treatment:.*\bcontrol bleeding\b/i.test(text)) return true;
+  if (/^Treatment:.*\bbandage\b/i.test(text)) return true;
+  return false;
+}
+
+/* ─────────────────────────────────────────────────────────────
+   RENDERING
+   ───────────────────────────────────────────────────────────── */
+
+function el(tag, className, content) {
+  const e = document.createElement(tag);
+  if (className) e.className = className;
+  if (content !== undefined) e.innerHTML = content;
+  return e;
+}
+
+// Build the ordered list of {section, key} for the current mode.
+// Used by both the live UI and the PDF builder to keep keys in sync.
+//   - medical: medical sheet, with complaint branch inserted after Vitals → Diagnostics (required)
+//   - trauma:  trauma sheet, no complaint branch
+function getSectionsToRender() {
+  const out = [];
+
+  function pushComplaintBranch() {
+    if (!currentComplaint || currentComplaint === 'none') return;
+    const branch = MEDICAL_SHEET.complaints[currentComplaint];
+    branch.sections.forEach((section, sIdx) => {
+      out.push({ section, key: `complaint-${currentComplaint}-${sIdx}` });
+    });
+  }
+
+  if (currentMode === 'medical') {
+    MEDICAL_SHEET.sections.forEach((section, sIdx) => {
+      out.push({ section, key: `medical-core-${sIdx}` });
+      // Insert complaint branch after Vitals → Diagnostics block
+      if (section.title === 'Diagnostics') pushComplaintBranch();
+    });
+  } else if (currentMode === 'trauma') {
+    TRAUMA_SHEET.sections.forEach((section, sIdx) => {
+      out.push({ section, key: `trauma-core-${sIdx}` });
+    });
+  }
+
+  return out;
+}
+
+function renderChecklist() {
+  const container = document.getElementById('checklist');
+  container.innerHTML = '';
+
+  // Prepend the scenario brief if a scripted scenario is loaded
+  const brief = renderScenarioBrief();
+  if (brief) container.appendChild(brief);
+
+  getSectionsToRender().forEach(({ section, key }) => {
+    container.appendChild(renderSection(section, key));
+  });
+
+  // Critical fails (always last)
+  container.appendChild(renderCriticalFails());
+
+  updateScore();
+}
+
+function renderSection(section, sectionKey) {
+  const sec = el('div', 'section');
+  if (halfCreditSections.has(sectionKey)) sec.classList.add('half-credit');
+  if (excludedSections.has(sectionKey)) sec.classList.add('excluded');
+
+  const header = el('div', 'section-header');
+  header.appendChild(el('h2', null, section.title));
+
+  // Right-side controls: select-all + optional half-credit toggle + progress count
+  const rightSide = el('div', 'section-header-right');
+
+  // Helper: mark a range of flat indices (start..end inclusive) as completed.
+  // For conditional items → set Yes; for regular items → check.
+  function markRangeAll(startFlat, endFlat) {
+    const flat = flattenSectionItems(section);
+    let touched = false;
+    flat.forEach(({ item, flatIndex }) => {
+      if (flatIndex < startFlat || flatIndex > endFlat) return;
+      const itemKey = `${sectionKey}-${flatIndex}`;
+      const text = typeof item === 'string' ? item : item.text;
+      if (isConditional(text)) {
+        if (conditionalAnswers.get(itemKey) !== 'yes') {
+          conditionalAnswers.set(itemKey, 'yes');
+          touched = true;
+        }
+      } else {
+        if (!checkedItems.has(itemKey)) {
+          checkedItems.add(itemKey);
+          touched = true;
+        }
+      }
+    });
+    if (touched) lockSetup();
+    renderChecklist();
+  }
+
+  // Section-level Select All — covers everything in the section
+  const totalLeaves = flattenSectionItems(section).length;
+  const selectAllBtn = el('button', 'select-all-btn', 'All');
+  selectAllBtn.title = 'Mark every item in this section (Yes for conditionals)';
+  selectAllBtn.onclick = (e) => {
+    e.stopPropagation();
+    markRangeAll(0, totalLeaves - 1);
+  };
+  rightSide.appendChild(selectAllBtn);
+
+  if (isHalfCreditEligible(section.title)) {
+    const halfBtn = el('button', `half-credit-btn${halfCreditSections.has(sectionKey) ? ' active' : ''}`);
+    halfBtn.innerHTML = '½';
+    halfBtn.title = 'Toggle half-credit (out of order). Caps section at half its points.';
+    halfBtn.onclick = (e) => {
+      e.stopPropagation();
+      if (halfCreditSections.has(sectionKey)) halfCreditSections.delete(sectionKey);
+      else { halfCreditSections.add(sectionKey); lockSetup(); }
+      renderChecklist();
+    };
+    rightSide.appendChild(halfBtn);
+  }
+
+  if (isExcludableSection(section.title)) {
+    const excludeBtn = el('button', `exclude-btn${excludedSections.has(sectionKey) ? ' active' : ''}`);
+    excludeBtn.textContent = excludedSections.has(sectionKey) ? 'Excluded' : 'Exclude';
+    excludeBtn.title = 'Exclude this section from scoring entirely. Items still display but do not count.';
+    excludeBtn.onclick = (e) => {
+      e.stopPropagation();
+      if (excludedSections.has(sectionKey)) excludedSections.delete(sectionKey);
+      else { excludedSections.add(sectionKey); lockSetup(); }
+      renderChecklist();
+    };
+    rightSide.appendChild(excludeBtn);
+  }
+// Section note button (evaluator annotation)
+  const noteBtn = el('button', 'section-note-btn');
+  const hasNote = sectionNotes.has(sectionKey) && sectionNotes.get(sectionKey).trim() !== '';
+  if (hasNote) noteBtn.classList.add('has-note');
+  noteBtn.textContent = hasNote ? '📝' : '+ note';
+  noteBtn.title = hasNote ? 'Edit note' : 'Add evaluator note';
+  noteBtn.onclick = (e) => {
+    e.stopPropagation();
+    openSectionNoteEditor(sectionKey);
+  };
+  rightSide.appendChild(noteBtn);
+
+  const progress = el('span', 'section-progress', '');
+  progress.dataset.sectionKey = sectionKey;
+  rightSide.appendChild(progress);
+
+  header.appendChild(rightSide);
+  header.onclick = () => sec.classList.toggle('collapsed');
+  sec.appendChild(header);
+
+  // Body: walk the original items (preserving subgroup structure) but use flat
+  // index across the whole section for keys.
+  const body = el('div', 'section-body');
+  let flatIdx = 0;
+
+  function renderLeaf(item, indent = 0) {
+    const itemKey = `${sectionKey}-${flatIdx}`;
+    const itemText = typeof item === 'string' ? item : item.text;
+    const itemIndent = (typeof item === 'object' && item.indent) ? item.indent : indent;
+    const conditional = isConditional(itemText);
+
+    const itemEl = el('div', `item${itemIndent ? ' indent' : ''}${itemIndent === 2 ? '-2' : ''}${conditional ? ' conditional' : ''}`);
+    itemEl.dataset.itemKey = itemKey;
+
+    if (conditional) {
+      itemEl.appendChild(el('div', 'item-text', itemText));
+      const controls = el('div', 'conditional-controls');
+      const yesBtn = el('button', 'yn-btn', 'Yes');
+      const noBtn = el('button', 'yn-btn', 'No');
+      const current = conditionalAnswers.get(itemKey);
+      if (current === 'yes') yesBtn.classList.add('yes-active');
+      if (current === 'no') noBtn.classList.add('no-active');
+      const keyForBtns = itemKey;
+      yesBtn.onclick = (e) => {
+        e.stopPropagation();
+        const cur = conditionalAnswers.get(keyForBtns);
+        if (cur === 'yes') conditionalAnswers.delete(keyForBtns);
+        else { conditionalAnswers.set(keyForBtns, 'yes'); lockSetup(); }
+        renderChecklist();
+      };
+      noBtn.onclick = (e) => {
+        e.stopPropagation();
+        const cur = conditionalAnswers.get(keyForBtns);
+        if (cur === 'no') conditionalAnswers.delete(keyForBtns);
+        else { conditionalAnswers.set(keyForBtns, 'no'); lockSetup(); }
+        renderChecklist();
+      };
+      controls.appendChild(yesBtn);
+      controls.appendChild(noBtn);
+      itemEl.appendChild(controls);
+    } else {
+      if (checkedItems.has(itemKey)) itemEl.classList.add('checked');
+      itemEl.appendChild(el('div', 'checkbox'));
+      itemEl.appendChild(el('div', 'item-text', itemText));
+      const keyForToggle = itemKey;
+      itemEl.onclick = () => toggleItem(keyForToggle, itemEl, sectionKey);
+    }
+
+    body.appendChild(itemEl);
+
+    // Inline scripted response, if available — sits below the item, indented
+    // to align with the text (not the checkbox). Clicks here do not toggle.
+    const response = getItemResponse(itemText);
+    if (response) {
+      const responseEl = el('div', 'item-response', response);
+      responseEl.onclick = (e) => e.stopPropagation();
+      body.appendChild(responseEl);
+    }
+
+    flatIdx++;
+  }
+
+  section.items.forEach(item => {
+    if (item && typeof item === 'object' && item.subgroup) {
+      // Render subgroup header with its own All button
+      const groupStart = flatIdx;
+      const groupEnd = flatIdx + item.items.length - 1;
+
+      const subHeader = el('div', 'subgroup-header');
+      subHeader.appendChild(el('span', 'subgroup-title', item.subgroup));
+      const subAll = el('button', 'select-all-btn subgroup-all-btn', 'All');
+      subAll.title = `Mark every item in ${item.subgroup}`;
+      subAll.onclick = (e) => {
+        e.stopPropagation();
+        markRangeAll(groupStart, groupEnd);
+      };
+      subHeader.appendChild(subAll);
+      body.appendChild(subHeader);
+
+      // Render the subgroup's items, indented
+      item.items.forEach(subItem => renderLeaf(subItem, 1));
+    } else {
+      renderLeaf(item);
+    }
+  });
+  
+  // Render the section note (or editor) at the top of the section body
+  const noteText = sectionNotes.get(sectionKey);
+  const isEditing = openNoteEditorFor === sectionKey;
+  if (isEditing) {
+    const editor = buildSectionNoteEditor(sectionKey, noteText || '');
+    body.insertBefore(editor, body.firstChild);
+  } else if (noteText && noteText.trim() !== '') {
+    const display = buildSectionNoteDisplay(sectionKey, noteText);
+    body.insertBefore(display, body.firstChild);
+  }
+  sec.appendChild(body);
+
+  // initial progress
+  setTimeout(() => updateSectionProgress(sectionKey), 0);
+  return sec;
+}
+
+// ── Section note (evaluator annotation) helpers ──────────────
+let openNoteEditorFor = null; // sectionKey currently being edited, or null
+
+function openSectionNoteEditor(sectionKey) {
+  openNoteEditorFor = sectionKey;
+  renderChecklist();
+  setTimeout(() => {
+    const ta = document.getElementById('sectionNoteTextarea');
+    if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
+  }, 0);
+}
+
+function closeSectionNoteEditor() {
+  openNoteEditorFor = null;
+  renderChecklist();
+}
+
+function saveSectionNote(sectionKey, text) {
+  const trimmed = (text || '').trim();
+  if (trimmed === '') {
+    sectionNotes.delete(sectionKey);
+  } else {
+    sectionNotes.set(sectionKey, trimmed);
+    lockSetup();
+  }
+  closeSectionNoteEditor();
+}
+
+function deleteSectionNote(sectionKey) {
+  sectionNotes.delete(sectionKey);
+  renderChecklist();
+}
+
+function buildSectionNoteDisplay(sectionKey, text) {
+  const wrap = el('div', 'section-note-display');
+  const span = el('div', 'section-note-text', text);
+  span.onclick = (e) => {
+    e.stopPropagation();
+    openSectionNoteEditor(sectionKey);
+  };
+  const del = el('button', 'section-note-delete', '×');
+  del.title = 'Delete note';
+  del.onclick = (e) => {
+    e.stopPropagation();
+    deleteSectionNote(sectionKey);
+  };
+  wrap.appendChild(span);
+  wrap.appendChild(del);
+  wrap.onclick = (e) => e.stopPropagation();
+  return wrap;
+}
+
+function buildSectionNoteEditor(sectionKey, currentText) {
+  const wrap = el('div', 'section-note-editor');
+  wrap.onclick = (e) => e.stopPropagation();
+  const ta = document.createElement('textarea');
+  ta.id = 'sectionNoteTextarea';
+  ta.placeholder = 'Add a note about this section (technique, hesitation, verbalization, etc.)';
+  ta.value = currentText;
+  ta.onkeydown = (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closeSectionNoteEditor();
+    } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      saveSectionNote(sectionKey, ta.value);
+    }
+  };
+  wrap.appendChild(ta);
+  const actions = el('div', 'section-note-editor-actions');
+  const cancel = el('button', 'section-note-editor-btn', 'Cancel');
+  cancel.onclick = (e) => { e.stopPropagation(); closeSectionNoteEditor(); };
+  const save = el('button', 'section-note-editor-btn section-note-editor-btn-primary', 'Save');
+  save.onclick = (e) => { e.stopPropagation(); saveSectionNote(sectionKey, ta.value); };
+  actions.appendChild(cancel);
+  actions.appendChild(save);
+  wrap.appendChild(actions);
+  return wrap;
+}
+  
+function renderCriticalFails() {
+  const sec = el('div', 'section crit-section');
+  const header = el('div', 'section-header');
+  header.appendChild(el('h2', null, 'Critical Fails'));
+  const progress = el('span', 'section-progress', '');
+  progress.id = 'critProgress';
+  header.appendChild(progress);
+  header.onclick = () => sec.classList.toggle('collapsed');
+  sec.appendChild(header);
+
+  const body = el('div', 'section-body');
+  body.appendChild(el('div', 'crit-warning', '⚠ Each critical fail = 20% deduction of final score'));
+
+  CRITICAL_FAILS.forEach((cf, idx) => {
+    const itemKey = `crit-${idx}`;
+    const itemEl = el('div', 'item crit-item');
+    if (checkedCrits.has(itemKey)) itemEl.classList.add('checked');
+    itemEl.appendChild(el('div', 'checkbox'));
+    itemEl.appendChild(el('div', 'item-text', cf));
+    itemEl.onclick = () => {
+      if (checkedCrits.has(itemKey)) checkedCrits.delete(itemKey);
+      else {
+        checkedCrits.add(itemKey);
+        lockSetup();
+      }
+      itemEl.classList.toggle('checked');
+      updateScore();
+    };
+    body.appendChild(itemEl);
+  });
+  sec.appendChild(body);
+  return sec;
+}
+
+function toggleItem(itemKey, itemEl, sectionKey) {
+  if (checkedItems.has(itemKey)) checkedItems.delete(itemKey);
+  else {
+    checkedItems.add(itemKey);
+    lockSetup(); // first check locks it in
+  }
+  itemEl.classList.toggle('checked');
+  updateSectionProgress(sectionKey);
+  updateScore();
+}
+
+function lockSetup() {
+  if (setupLocked) return;
+  setupLocked = true;
+  document.querySelectorAll('.setup-field').forEach(f => f.classList.add('locked'));
+  startTimer();
+}
+
+function unlockSetup() {
+  setupLocked = false;
+  document.querySelectorAll('.setup-field').forEach(f => f.classList.remove('locked'));
+  stopTimer();
+}
+
+/* ─────────────────────────────────────────────────────────────
+   TIMER — 15-minute countdown matching rubric transport limit
+   ───────────────────────────────────────────────────────────── */
+
+function startTimer() {
+  if (timerStarted) return;
+  timerStarted = true;
+  timerExpired = false;
+  timerPaused = false;
+  halfTimeWarned = false;
+  twoMinWarned = false;
+  timerSecondsLeft = TIMER_LIMIT;
+  updateTimerDisplay();
+  updatePauseButton();
+  timerInterval = setInterval(timerTick, 1000);
+}
+
+function timerTick() {
+  if (timerPaused) return;
+  timerSecondsLeft--;
+  updateTimerDisplay();
+
+  // Half-time warning at 7:30 left (one-time)
+  if (!halfTimeWarned && timerSecondsLeft === TIMER_HALF) {
+    halfTimeWarned = true;
+    showTimerWarning('Half time', '7:30 elapsed. 7:30 remaining.', 'amber');
+  }
+  // Two-minute warning at 2:00 left (one-time)
+  if (!twoMinWarned && timerSecondsLeft === TIMER_TWO_MIN) {
+    twoMinWarned = true;
+    showTimerWarning('Two minutes left', '13:00 elapsed. 2:00 remaining before transport-limit critical fail.', 'red');
+  }
+  // Crossing into negatives = transport limit blown — auto-flag once
+  if (timerSecondsLeft === -1 && !timerExpired) {
+    timerExpired = true;
+    flashMessage('15:00 reached — transport-limit critical fail, proctors decisions whether to flag critical fail. Continue grading.');
+  }
+}
+
+function stopTimer() {
+  if (timerInterval) {
+    clearInterval(timerInterval);
+    timerInterval = null;
+  }
+  timerStarted = false;
+  timerExpired = false;
+  timerPaused = false;
+  halfTimeWarned = false;
+  twoMinWarned = false;
+  timerSecondsLeft = TIMER_LIMIT;
+  updateTimerDisplay();
+  updatePauseButton();
+}
+
+// Toggle pause without resetting elapsed time. If timer hasn't started yet,
+// this is a no-op (it'll start on first item check as usual).
+function toggleTimerPause() {
+  if (!timerStarted) return;
+  timerPaused = !timerPaused;
+  updateTimerDisplay();
+  updatePauseButton();
+  flashMessage(timerPaused ? 'Timer paused.' : 'Timer resumed.');
+}
+
+// Reset just the timer back to 15:00, without clearing the rest of the sheet.
+// Useful if the evaluator started timing too early or wants a do-over of the
+// time pressure dimension only.
+function resetTimer() {
+  if (!timerStarted) return;
+  if (!confirm('Reset timer back to 15:00? Checkmarks and critical fails are not affected.')) return;
+  // Un-flag the auto-applied transport critical fail if it was triggered
+  if (timerExpired) {
+    checkedCrits.delete('crit-2');
+  }
+  timerExpired = false;
+  timerPaused = false;
+  halfTimeWarned = false;
+  twoMinWarned = false;
+  timerSecondsLeft = TIMER_LIMIT;
+  updateTimerDisplay();
+  updatePauseButton();
+  renderChecklist();
+  flashMessage('Timer reset to 15:00.');
+}
+
+function updatePauseButton() {
+  const btn = document.getElementById('timerPauseBtn');
+  if (!btn) return;
+  btn.textContent = timerPaused ? '▶' : '⏸';
+  btn.classList.toggle('paused-state', timerPaused);
+  btn.title = timerPaused ? 'Resume timer' : 'Pause timer';
+}
+
+function formatTimerSeconds(s) {
+  // Past zero (overage) gets a plus sign, like a rocket clock past launch.
+  // Returns e.g. "12:34", "0:42", "+0:23", "+2:15"
+  const overage = s < 0;
+  const abs = Math.abs(s);
+  const mins = Math.floor(abs / 60);
+  const secs = abs % 60;
+  return `${overage ? '+' : ''}${mins}:${secs.toString().padStart(2, '0')}`;
+}
+
+function updateTimerDisplay() {
+  const el = document.getElementById('timerValue');
+  if (!el) return;
+  const prefix = timerPaused ? '⏸ ' : '';
+  el.textContent = prefix + formatTimerSeconds(timerSecondsLeft);
+  // Three-color gradient: green > amber > red as time runs out
+  el.classList.remove('warn', 'danger', 'good');
+  if (timerSecondsLeft < 120) el.classList.add('danger');         // < 2:00 left, or overage
+  else if (timerSecondsLeft < 300) el.classList.add('warn');      // 2:00–4:59 left
+  else el.classList.add('good');                                  // 5:00+ left
+}
+
+// Show a centered warning popup for half-time / two-minute checkpoints.
+// The timer keeps ticking — popup is informational, not a pause.
+function showTimerWarning(title, body, tone) {
+  const overlay = document.createElement('div');
+  overlay.className = 'timer-warning-overlay';
+  overlay.innerHTML = `
+    <div class="timer-warning ${tone}">
+      <div class="timer-warning-title">${title}</div>
+      <div class="timer-warning-body">${body}</div>
+      <button class="timer-warning-btn" onclick="this.closest('.timer-warning-overlay').remove()">Dismiss</button>
+    </div>
+  `;
+  // Auto-dismiss after 8 seconds in case the evaluator misses it
+  setTimeout(() => { if (overlay.parentNode) overlay.remove(); }, 8000);
+  document.body.appendChild(overlay);
+}
+
+function updateSectionProgress(sectionKey) {
+  const { scored, total } = computeSectionRaw(sectionKey);
+  const progressEl = document.querySelector(`[data-section-key="${sectionKey}"]`);
+  if (!progressEl) return;
+  if (halfCreditSections.has(sectionKey)) {
+    // Show raw count with the half multiplier indicator
+    progressEl.textContent = `${scored} / ${total} · ½`;
+  } else {
+    progressEl.textContent = `${scored} / ${total}`;
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────
+   SCORING
+   ───────────────────────────────────────────────────────────── */
+
+function getAllItems() {
+  // Returns array of {key, text, conditional} for every item in the active sheet
+  if (!currentMode) return [];
+  const out = [];
+  getSectionsToRender().forEach(({ section, key: sectionKey }) => {
+    flattenSectionItems(section).forEach(({ item, flatIndex }) => {
+      const text = typeof item === 'string' ? item : item.text;
+      out.push({ key: `${sectionKey}-${flatIndex}`, text, conditional: isConditional(text) });
+    });
+  });
+  return out;
+}
+
+// Compute per-section raw counts (no multipliers applied).
+// Returns { scored, total } for the items in one section by key.
+function computeSectionRaw(sectionKey) {
+  const entry = getSectionsToRender().find(s => s.key === sectionKey);
+  if (!entry) return { scored: 0, total: 0 };
+  let scored = 0, total = 0;
+  flattenSectionItems(entry.section).forEach(({ item, flatIndex }) => {
+    const itemKey = `${sectionKey}-${flatIndex}`;
+    const text = typeof item === 'string' ? item : item.text;
+    if (isConditional(text)) {
+      const ans = conditionalAnswers.get(itemKey);
+      if (ans === 'yes') { scored++; total++; }
+      else if (ans === 'no') { total++; }
+    } else {
+      total++;
+      if (checkedItems.has(itemKey)) scored++;
+    }
+  });
+  return { scored, total };
+}
+
+function computeScore() {
+  let totalScored = 0, totalPossible = 0;
+  getSectionsToRender().forEach(({ key }) => {
+    // Excluded sections contribute nothing to the score — items still display
+    // and can be checked, but they're not counted toward base percentage.
+    if (excludedSections.has(key)) return;
+    const { scored, total } = computeSectionRaw(key);
+    if (halfCreditSections.has(key)) {
+      // Cap earned at half max — denominator unchanged. Out-of-order penalty:
+      // candidate can only earn half the section's points even if they do everything.
+      totalScored += scored * 0.5;
+      totalPossible += total;
+    } else {
+      totalScored += scored;
+      totalPossible += total;
+    }
+  });
+  // Items count for display (use raw items, not weighted, so the user sees actual checks)
+  // Excluded sections also dropped from the items-scored count so it stays consistent.
+  const excludedKeys = new Set();
+  getSectionsToRender().forEach(({ key }) => {
+    if (excludedSections.has(key)) excludedKeys.add(key);
+  });
+  function inExcluded(itemKey) {
+    for (const k of excludedKeys) {
+      if (itemKey.startsWith(k + '-')) return true;
+    }
+    return false;
+  }
+  const allItems = getAllItems();
+  const rawScored = allItems.filter(({ key, conditional }) => {
+    if (inExcluded(key)) return false;
+    if (conditional) return conditionalAnswers.get(key) === 'yes';
+    return checkedItems.has(key);
+  }).length;
+  const rawTotal = allItems.filter(({ key, conditional }) => {
+    if (inExcluded(key)) return false;
+    if (!conditional) return true;
+    return conditionalAnswers.has(key);
+  }).length;
+
+  const basePct = totalPossible ? (totalScored / totalPossible) * 100 : 0;
+  const numCrits = checkedCrits.size;
+  const penalty = numCrits * 20;
+  const finalPct = Math.max(0, basePct - penalty);
+  return {
+    scored: rawScored, total: rawTotal,
+    weightedScored: totalScored, weightedTotal: totalPossible,
+    basePct, numCrits, penalty, finalPct
+  };
+}
+
+function updateScore() {
+  const { scored, total, basePct, numCrits, finalPct } = computeScore();
+
+  document.getElementById('itemsCount').textContent = `${scored} / ${total}`;
+  document.getElementById('basePoints').textContent = `${basePct.toFixed(1)}%`;
+
+  const finalEl = document.getElementById('finalScore');
+  finalEl.textContent = `${finalPct.toFixed(1)}%`;
+  finalEl.className = 'score-value ' + (finalPct >= 80 ? 'good' : 'danger');
+
+  document.getElementById('critProgress') &&
+    (document.getElementById('critProgress').textContent = `${numCrits} flagged`);
+}
+
+/* ─────────────────────────────────────────────────────────────
+   MODE / RESET
+   ───────────────────────────────────────────────────────────── */
+
+/* ─────────────────────────────────────────────────────────────
+   SETUP GATE — checklist hidden until all required fields are valid
+   ───────────────────────────────────────────────────────────── */
+
+function complaintIsRequired() {
+  // Complaint branch is required for medical; never for trauma
+  return currentMode === 'medical';
+}
+
+function isSetupComplete() {
+  if (!document.getElementById('candidateName').value.trim()) return false;
+  if (!document.getElementById('evaluatorName').value.trim()) return false;
+  if (!document.getElementById('modeSelect').value) return false;
+  if (complaintIsRequired() && !document.getElementById('complaintSelect').value) return false;
+  return true;
+}
+
+function getMissingFields() {
+  const missing = [];
+  if (!document.getElementById('candidateName').value.trim()) missing.push('candidate');
+  if (!document.getElementById('evaluatorName').value.trim()) missing.push('evaluator');
+  if (!document.getElementById('modeSelect').value) missing.push('assessment');
+  if (complaintIsRequired() && !document.getElementById('complaintSelect').value) missing.push('complaint branch');
+  return missing;
+}
+
+function rebuildScenarioDropdown() {
+  // Populate the scenario dropdown with the 16 scripted scenarios.
+  // Optgroups give the visual dividers natively.
+  const select = document.getElementById('modeSelect');
+  const previousValue = select.value;
+
+  // Clear all options
+  while (select.firstChild) select.removeChild(select.firstChild);
+
+  // Always include the placeholder
+  const placeholder = document.createElement('option');
+  placeholder.value = '';
+  placeholder.textContent = '— Select scenario —';
+  select.appendChild(placeholder);
+
+  const medGroup = document.createElement('optgroup');
+  medGroup.label = 'Medical';
+  Object.keys(SCENARIOS).filter(k => k.startsWith('medical-')).sort((a, b) => parseInt(a.split('-')[1], 10) - parseInt(b.split('-')[1], 10)).forEach(key => {
+    const i = key.split('-')[1];
+    const o = document.createElement('option');
+    o.value = key; o.textContent = `Medical · Scenario ${i}`;
+    medGroup.appendChild(o);
+  });
+  select.appendChild(medGroup);
+
+  const trGroup = document.createElement('optgroup');
+  trGroup.label = 'Trauma';
+  Object.keys(SCENARIOS).filter(k => k.startsWith('trauma-')).sort((a, b) => parseInt(a.split('-')[1], 10) - parseInt(b.split('-')[1], 10)).forEach(key => {
+    const i = key.split('-')[1];
+    const o = document.createElement('option');
+    o.value = key; o.textContent = `Trauma · Scenario ${i}`;
+    trGroup.appendChild(o);
+  });
+  select.appendChild(trGroup);
+  
+  // Try to keep the previous selection if it's still valid in the new list
+  const stillValid = Array.from(select.options).some(o => o.value === previousValue);
+  select.value = stillValid ? previousValue : '';
+}
+
+function applySetupChanges() {
+  // Rebuild the scenario dropdown
+  rebuildScenarioDropdown();
+
+  let modeVal = document.getElementById('modeSelect').value;
+  const scenarioData = modeVal ? SCENARIOS[modeVal] : null;
+
+  // If the scenario auto-locks a complaint (e.g. medical-1 → cardiac), force it
+  if (scenarioData && scenarioData.autoComplaint) {
+    const complaintEl = document.getElementById('complaintSelect');
+    if (complaintEl.value !== scenarioData.autoComplaint) {
+      complaintEl.value = scenarioData.autoComplaint;
+    }
+  }
+
+  const complaintVal = document.getElementById('complaintSelect').value;
+  // mode = first segment, scenario = the rest joined
+  const newMode = modeVal ? modeVal.split('-')[0] : null;
+  const newScenario = modeVal ? modeVal.split('-').slice(1).join('-') : null;
+  const newComplaint = complaintVal || null;
+
+  // Detect any change to mode/scenario/complaint that should clear the sheet
+  const changed = newMode !== currentMode
+    || newScenario !== currentScenario
+    || newComplaint !== currentComplaint;
+
+  if (changed) {
+    currentMode = newMode;
+    currentScenario = newScenario;
+    currentComplaint = newComplaint;
+    checkedItems.clear();
+    checkedCrits.clear();
+    conditionalAnswers.clear();
+    halfCreditSections.clear();
+    excludedSections.clear();
+    briefCollapsed = false;
+    overrideVerdict = null;
+    stopTimer();
+    updateOverrideButton();
+  }
+
+  // Show/hide and relabel the complaint row based on mode + scenario
+  const complaintRow = document.getElementById('complaintRow');
+  const complaintLabel = document.getElementById('complaintLabel');
+  const complaintSelect = document.getElementById('complaintSelect');
+  if (currentMode === 'medical') {
+    complaintRow.style.display = '';
+    if (scenarioData && scenarioData.autoComplaint) {
+      // Scripted scenario dictates the complaint — disable user override
+      complaintLabel.textContent = 'Chief Complaint Branch (set by scenario)';
+      complaintSelect.disabled = true;
+      complaintSelect.classList.add('auto-set');
+    } else {
+      // Practice — user picks freely
+      complaintLabel.textContent = 'Chief Complaint Branch';
+      complaintSelect.disabled = false;
+      complaintSelect.classList.remove('auto-set');
+    }
+  } else {
+    // trauma or no mode → no complaint dropdown
+    complaintRow.style.display = 'none';
+    complaintSelect.disabled = false;
+    complaintSelect.classList.remove('auto-set');
+    if (currentMode === 'trauma' && complaintSelect.value) {
+      complaintSelect.value = '';
+      currentComplaint = null;
+    }
+  }
+
+  refreshUI();
+}
+
+/* ─────────────────────────────────────────────────────────────
+   SCENARIO RENDERING
+   ───────────────────────────────────────────────────────────── */
+
+// Look up an inline patient-response prompt for a given checklist item text.
+// Returns null if no scripted response exists.
+function getItemResponse(itemText) {
+  const key = currentMode && currentScenario ? `${currentMode}-${currentScenario}` : null;
+  const data = key ? SCENARIOS[key] : null;
+  if (!data || !data.itemResponses) return null;
+  return data.itemResponses[itemText] || null;
+}
+
+// Render the collapsible scenario brief that sits above the checklist.
+function renderScenarioBrief() {
+  const key = currentMode && currentScenario ? `${currentMode}-${currentScenario}` : null;
+  const data = key ? SCENARIOS[key] : null;
+  if (!data || !data.brief) return null;
+
+  const brief = document.createElement('div');
+  brief.className = 'scenario-brief' + (briefCollapsed ? ' collapsed' : '');
+  brief.id = 'scenarioBrief';
+
+  const header = document.createElement('div');
+  header.className = 'scenario-brief-header';
+  header.innerHTML = `
+    <div>
+      <div class="scenario-brief-tag">${data.tag}</div>
+      <div class="scenario-brief-title">📋 Scenario Brief: ${data.title}</div>
+    </div>
+    <div class="scenario-brief-toggle" id="briefToggle">${briefCollapsed ? 'Show ▸' : 'Hide ▾'}</div>
+  `;
+  header.onclick = () => {
+    briefCollapsed = brief.classList.toggle('collapsed');
+    document.getElementById('briefToggle').textContent = briefCollapsed ? 'Show ▸' : 'Hide ▾';
+  };
+  brief.appendChild(header);
+
+  const body = document.createElement('div');
+  body.className = 'scenario-brief-body';
+  data.brief.forEach(card => {
+    const c = document.createElement('div');
+    c.className = 'brief-card' + (card.fullWidth ? ' full-width' : '');
+    c.innerHTML = `<div class="brief-card-title">${card.title}</div>${renderBriefCardBody(card)}`;
+    body.appendChild(c);
+  });
+  brief.appendChild(body);
+  return brief;
+}
+
+function renderBriefCardBody(card) {
+  if (card.type === 'vitals') {
+    const note = card.afterNote
+      ? `<div style="font-style:italic;font-size:11px;color:var(--navy-soft);margin-bottom:6px;line-height:1.4;">${card.afterNote}</div>`
+      : '';
+    return note + '<table class="brief-vitals"><tbody>' +
+      card.rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('') +
+      '</tbody></table>';
+  }
+  if (card.type === 'hidden') {
+    return `<div class="brief-hidden">
+      <div class="brief-hidden-label">Only reveal if directly assessed</div>
+      ${card.items.map(([q, a]) =>
+        `<div class="brief-qa"><span class="q">${q}:</span><span class="a">${a}</span></div>`
+      ).join('')}
+    </div>`;
+  }
+  return card.body || '';
+}
+
+function refreshUI() {
+  const complete = isSetupComplete();
+  const gate = document.getElementById('gateMessage');
+  const layout = document.getElementById('gradingLayout');
+  const scoreBar = document.querySelector('.score-bar');
+  const actionBar = document.getElementById('actionBar');
+  const commentsWrap = document.getElementById('evaluatorCommentsWrap');
+
+  if (complete) {
+    gate.style.display = 'none';
+    layout.style.display = '';
+    scoreBar.style.display = '';
+    actionBar.style.display = '';
+    commentsWrap.style.display = '';
+    renderChecklist();
+  } else {
+    gate.style.display = '';
+    layout.style.display = 'none';
+    scoreBar.style.display = 'none';
+    actionBar.style.display = 'none';
+    commentsWrap.style.display = 'none';
+    const missing = getMissingFields();
+    document.getElementById('gateSub').textContent =
+      missing.length === 3
+        ? 'Fill in candidate, evaluator, and assessment.'
+        : `Still need: ${missing.join(', ')}.`;
+  }
+}
+
+function watchSetup() {
+  ['candidateName', 'evaluatorName'].forEach(id => {
+    document.getElementById(id).addEventListener('input', applySetupChanges);
+    document.getElementById(id).addEventListener('change', applySetupChanges);
+  });
+  ['modeSelect', 'complaintSelect'].forEach(id => {
+    document.getElementById(id).addEventListener('change', applySetupChanges);
+  });
+}
+
+function resetAll() {
+  // Decide whether there's anything worth saving. If the sheet is empty,
+  // skip the save prompt and just confirm setup wipe.
+  const hasWork =
+    checkedItems.size > 0 ||
+    checkedCrits.size > 0 ||
+    conditionalAnswers.size > 0 ||
+    halfCreditSections.size > 0 ||
+    excludedSections.size > 0 ||
+    (document.getElementById('evaluatorComments').value || '').trim() !== '';
+
+  if (!hasWork) {
+    // Empty sheet — show the simple confirmation modal (no save option)
+    showResetModal({
+      icon: '↻',
+      title: 'Reset setup?',
+      body: 'This will clear the candidate name, evaluator, and scenario selection. No grading data has been entered.',
+      actions: [
+        {
+          label: 'Reset',
+          sub: 'Clear setup fields',
+          variant: 'primary',
+          onClick: () => { closeResetModal(); doReset(); }
+        },
+        {
+          label: 'Cancel',
+          variant: 'ghost',
+          onClick: closeResetModal
+        }
+      ]
+    });
+    return;
+  }
+
+  // Has grading data — three-option modal
+  showResetModal({
+    icon: '⚠',
+    title: 'Save before resetting?',
+    body: 'You have unsaved grading data. Choose what to do:',
+    actions: [
+      {
+        label: 'Save & Reset',
+        sub: 'Export PDF and reset for next candidate',
+        variant: 'primary',
+        onClick: () => { closeResetModal(); scoreAndExport(); }
+      },
+      {
+        label: 'Reset Without Saving',
+        sub: 'Discard everything — no PDF',
+        variant: 'danger',
+        onClick: () => {
+          closeResetModal();
+          // Second confirmation step before wiping
+          showResetModal({
+            icon: '⚠',
+            title: 'Are you sure?',
+            body: 'This will permanently clear all checkmarks, conditional answers, half-credit flags, and evaluator comments. The PDF will NOT be saved.',
+            actions: [
+              {
+                label: 'Yes, discard everything',
+                sub: 'This cannot be undone',
+                variant: 'danger',
+                onClick: () => { closeResetModal(); doReset(); }
+              },
+              {
+                label: 'Cancel',
+                variant: 'ghost',
+                onClick: closeResetModal
+              }
+            ]
+          });
+        }
+      },
+      {
+        label: 'Cancel',
+        variant: 'ghost',
+        onClick: closeResetModal
+      }
+    ]
+  });
+}
+
+function showResetModal({ icon, title, body, actions }) {
+  closeResetModal(); // remove any existing modal first
+  const overlay = document.createElement('div');
+  overlay.className = 'reset-modal-overlay';
+  overlay.id = 'resetModalOverlay';
+
+  const modal = document.createElement('div');
+  modal.className = 'reset-modal';
+
+  modal.innerHTML = `
+    <div class="reset-modal-icon">${icon}</div>
+    <div class="reset-modal-title">${title}</div>
+    <div class="reset-modal-body">${body}</div>
+    <div class="reset-modal-actions" id="resetModalActions"></div>
+  `;
+
+  overlay.appendChild(modal);
+  document.body.appendChild(overlay);
+
+  const actionsWrap = modal.querySelector('#resetModalActions');
+  actions.forEach(action => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'reset-modal-btn'
+      + (action.variant === 'primary' ? ' reset-modal-btn-primary' : '')
+      + (action.variant === 'danger' ? ' reset-modal-btn-danger' : '')
+      + (action.variant === 'ghost' ? ' reset-modal-btn-ghost' : '');
+    btn.innerHTML = action.sub
+      ? `${action.label}<span class="btn-sub">${action.sub}</span>`
+      : action.label;
+    btn.addEventListener('click', action.onClick);
+    actionsWrap.appendChild(btn);
+  });
+
+  // Click outside to cancel
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) closeResetModal();
+  });
+
+  // ESC to cancel
+  function escHandler(e) {
+    if (e.key === 'Escape') {
+      closeResetModal();
+      document.removeEventListener('keydown', escHandler);
+    }
+  }
+  document.addEventListener('keydown', escHandler);
+}
+
+function closeResetModal() {
+  const existing = document.getElementById('resetModalOverlay');
+  if (existing) existing.remove();
+}
+
+function doReset() {
+  checkedItems.clear();
+  checkedCrits.clear();
+  conditionalAnswers.clear();
+  halfCreditSections.clear();
+  excludedSections.clear();
+  sectionNotes.clear();
+  briefCollapsed = false;
+  currentComplaint = null;
+  currentMode = null;
+  currentScenario = null;
+  overrideVerdict = null;
+  document.getElementById('candidateName').value = '';
+  document.getElementById('evaluatorName').value = '';
+  document.getElementById('modeSelect').value = '';
+  document.getElementById('evaluatorComments').value = '';
+  const cs = document.getElementById('complaintSelect');
+  cs.value = '';
+  cs.disabled = false;
+  cs.classList.remove('auto-set');
+  document.getElementById('complaintRow').style.display = 'none';
+  unlockSetup();
+  updateOverrideButton();
+  refreshUI();
+}
+
+/* ─────────────────────────────────────────────────────────────
+   OVERRIDE — manually flip pass/fail verdict
+   ───────────────────────────────────────────────────────────── */
+
+function toggleOverride() {
+  const { finalPct } = computeScore();
+  const computedPass = finalPct >= 80;
+  // Cycle: null → opposite of computed → null
+  if (overrideVerdict === null) {
+    overrideVerdict = computedPass ? 'fail' : 'pass';
+  } else {
+    overrideVerdict = null;
+  }
+  updateOverrideButton();
+}
+
+function updateOverrideButton() {
+  const btn = document.getElementById('overrideBtn');
+  const label = document.getElementById('overrideLabel');
+  if (!btn) return;
+  btn.classList.remove('active-pass', 'active-fail');
+  if (overrideVerdict === 'pass') {
+    btn.classList.add('active-pass');
+    label.textContent = 'Override: PASS';
+  } else if (overrideVerdict === 'fail') {
+    btn.classList.add('active-fail');
+    label.textContent = 'Override: FAIL';
+  } else {
+    label.textContent = 'Override: off';
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────
+   SCORE → PDF EXPORT
+   ───────────────────────────────────────────────────────────── */
+
+function scoreAndExport() {
+  // Compute scores via shared helper
+  const { scored, total, basePct, numCrits, penalty, finalPct } = computeScore();
+  const computedPass = finalPct >= 80;
+  // Override takes precedence if set
+  const passed = overrideVerdict === 'pass' ? true
+              : overrideVerdict === 'fail' ? false
+              : computedPass;
+  const wasOverridden = overrideVerdict !== null;
+
+  // Pull metadata
+  const candidate = document.getElementById('candidateName').value || '—';
+  const evaluator = document.getElementById('evaluatorName').value || '—';
+  const modeLabel = currentMode === 'medical' ? 'Medical Assessment' : 'Trauma Assessment';
+  const dateStr = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+
+  // Build PDF
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'pt', format: 'letter' });
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  const margin = 48;
+  const contentW = pageW - margin * 2;
+  let y = margin;
+
+  // ── Color constants
+  const NU_PURPLE = [78, 42, 132];
+  const INK = [26, 26, 26];
+  const SOFT = [85, 85, 85];
+  const FAINT = [136, 136, 136];
+  const GREEN = [45, 106, 79];
+  const RED = [157, 2, 8];
+  const RULE = [200, 197, 187];
+
+  function addPageIfNeeded(needed) {
+    if (y + needed > pageH - margin) {
+      doc.addPage();
+      y = margin;
+    }
+  }
+
+  // jsPDF's built-in Helvetica is WinAnsi-only, so substitute Unicode chars
+  // that would otherwise render as spaced-out garbage.
+  function sanitize(text) {
+    return String(text)
+      .replace(/SpO₂/g, 'SpO2')
+      .replace(/CO₂/g, 'CO2')
+      .replace(/O₂/g, 'O2')
+      .replace(/H₂O/g, 'H2O')
+      .replace(/→/g, '->')
+      .replace(/←/g, '<-')
+      .replace(/—/g, '--')
+      .replace(/–/g, '-')
+      .replace(/•/g, '*')
+      .replace(/×/g, 'x')
+      .replace(/−/g, '-')
+      .replace(/'/g, "'")
+      .replace(/'/g, "'")
+      .replace(/"/g, '"')
+      .replace(/"/g, '"')
+      .replace(/…/g, '...')
+      .replace(/·/g, '-')
+      // catch-all: strip any remaining non-WinAnsi chars
+      .replace(/[^\x00-\xFF]/g, '?');
+  }
+
+  // Wrap doc.text and splitTextToSize so every call auto-sanitizes
+  const _origText = doc.text.bind(doc);
+  doc.text = function(text, ...rest) {
+    if (Array.isArray(text)) text = text.map(sanitize);
+    else text = sanitize(text);
+    return _origText(text, ...rest);
+  };
+  const _origSplit = doc.splitTextToSize.bind(doc);
+  doc.splitTextToSize = function(text, ...rest) {
+    return _origSplit(sanitize(text), ...rest);
+  };
+
+  function setFont(family, style, size, color) {
+    doc.setFont(family, style);
+    doc.setFontSize(size);
+    if (color) doc.setTextColor(...color);
+    else doc.setTextColor(...INK);
+  }
+
+  // ── Header
+  doc.setFillColor(...NU_PURPLE);
+  doc.rect(margin, y, 32, 32, 'F');
+  setFont('helvetica', 'bold', 20, [255, 255, 255]);
+  doc.text('N', margin + 16, y + 23, { align: 'center' });
+
+  setFont('helvetica', 'bold', 18);
+  doc.text('NEMO Psychomotor Assessment', margin + 44, y + 16);
+  setFont('helvetica', 'normal', 9, FAINT);
+  doc.text('NORTHWESTERN EMERGENCY MEDICAL ORGANIZATION', margin + 44, y + 28);
+  y += 52;
+
+  // ── Divider
+  doc.setDrawColor(...INK);
+  doc.setLineWidth(1.5);
+  doc.line(margin, y, pageW - margin, y);
+  y += 18;
+
+  // ── Metadata block
+  setFont('helvetica', 'normal', 9, FAINT);
+  const colW = contentW / 4;
+  const labels = ['CANDIDATE', 'EVALUATOR', 'ASSESSMENT', 'DATE'];
+  const values = [
+    candidate,
+    evaluator,
+    `${modeLabel} · ${scenarioLabel()}`,
+    dateStr
+  ];
+  labels.forEach((label, i) => {
+    doc.setTextColor(...FAINT);
+    doc.setFontSize(8);
+    doc.text(label, margin + colW * i, y);
+  });
+  values.forEach((value, i) => {
+    doc.setTextColor(...INK);
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'bold');
+    const lines = doc.splitTextToSize(value, colW - 8);
+    doc.text(lines, margin + colW * i, y + 14);
+  });
+  y += 38;
+
+  // Complaint + timing sub-row
+  if (currentMode === 'medical' && currentComplaint) {
+    setFont('helvetica', 'normal', 9, FAINT);
+    doc.text('COMPLAINT BRANCH', margin, y);
+    setFont('helvetica', 'bold', 10, INK);
+    doc.text(MEDICAL_SHEET.complaints[currentComplaint].label, margin + 120, y);
+  }
+  // Total time (only show if timer was actually started or moved off start)
+  if (timerStarted || timerSecondsLeft !== TIMER_LIMIT) {
+    // Total elapsed = how far we counted down, plus any overage if past zero.
+    // timerSecondsLeft positive  → elapsed = LIMIT - left  (still under 15:00)
+    // timerSecondsLeft negative  → elapsed = LIMIT + |left|  (over 15:00)
+    const elapsed = TIMER_LIMIT - timerSecondsLeft;
+    const elapsedStr = `${Math.floor(elapsed / 60)}:${(elapsed % 60).toString().padStart(2, '0')}`;
+    setFont('helvetica', 'normal', 9, FAINT);
+    doc.text('TIME / TOTAL', pageW - margin - 130, y);
+    setFont('helvetica', 'bold', 10, timerExpired ? RED : INK);
+    const overage = timerSecondsLeft < 0 ? Math.abs(timerSecondsLeft) : 0;
+    const overageStr = overage > 0
+      ? ` (+${Math.floor(overage / 60)}:${(overage % 60).toString().padStart(2, '0')} over)`
+      : '';
+    doc.text(`${elapsedStr} / 15:00${overageStr}`, pageW - margin, y, { align: 'right' });
+  }
+  // Only advance y if we actually drew something on this row
+  if ((currentMode === 'medical' && currentComplaint) || timerStarted || timerSecondsLeft !== TIMER_LIMIT) {
+    y += 24;
+  }
+
+  // ── Sections + items
+  function renderSectionPDF(section, sectionKey) {
+    addPageIfNeeded(40);
+    const isHalfCredit = halfCreditSections.has(sectionKey);
+    const isExcluded = excludedSections.has(sectionKey);
+    // Section header — color depends on excluded > half-credit > default
+    if (isExcluded) {
+      doc.setFillColor(245, 245, 243); // dim grey
+      doc.rect(margin, y, contentW, 22, 'F');
+      doc.setFillColor(...FAINT);
+      doc.rect(margin, y, 3, 22, 'F');
+      setFont('helvetica', 'bold', 11, FAINT);
+    } else if (isHalfCredit) {
+      doc.setFillColor(255, 248, 225); // amber-soft
+      doc.rect(margin, y, contentW, 22, 'F');
+      doc.setFillColor(184, 134, 11);
+      doc.rect(margin, y, 3, 22, 'F');
+      setFont('helvetica', 'bold', 11, [184, 134, 11]);
+    } else {
+      doc.setFillColor(243, 238, 249); // nu-purple-soft
+      doc.rect(margin, y, contentW, 22, 'F');
+      setFont('helvetica', 'bold', 11, NU_PURPLE);
+    }
+    const titleSuffix = isExcluded ? '  (not scored)' : '';
+    doc.text(section.title + titleSuffix, margin + 8, y + 15);
+
+    // Section progress (right-aligned) — count regular checks + conditional yes
+    const { scored: sectionScored, total: sectionTotal } = computeSectionRaw(sectionKey);
+    const progressColor = isExcluded ? FAINT : (isHalfCredit ? [184, 134, 11] : NU_PURPLE);
+    setFont('courier', 'normal', 9, progressColor);
+    const progressText = isExcluded
+      ? '—'
+      : (isHalfCredit
+        ? `${sectionScored} / ${sectionTotal} -- 1/2`
+        : `${sectionScored} / ${sectionTotal}`);
+    doc.text(progressText, pageW - margin - 8, y + 15, { align: 'right' });
+    y += 26;
+
+    // Items — walk original items so subgroups render headers, but use a flat
+    // index across the whole section so item keys match the live UI.
+    let pdfFlatIdx = 0;
+
+    function drawLeaf(item, indentExtra = 0) {
+      const itemKey = `${sectionKey}-${pdfFlatIdx}`;
+      const itemText = typeof item === 'string' ? item : item.text;
+      const baseIndent = (typeof item === 'object' && item.indent) ? 16 : 0;
+      const indent = baseIndent + indentExtra;
+      const conditional = isConditional(itemText);
+
+      const textLines = doc.splitTextToSize(itemText, contentW - 70 - indent);
+      const rowH = Math.max(14, textLines.length * 11);
+      addPageIfNeeded(rowH + 4);
+
+      const boxX = margin + 4 + indent;
+      const boxY = y + 1;
+
+      if (conditional) {
+        const ans = conditionalAnswers.get(itemKey);
+        const badgeW = 32, badgeH = 11;
+        if (ans === 'yes') {
+          doc.setFillColor(...GREEN);
+          doc.setDrawColor(...GREEN);
+          doc.rect(boxX, boxY, badgeW, badgeH, 'FD');
+          setFont('helvetica', 'bold', 7, [255, 255, 255]);
+          doc.text('YES', boxX + badgeW / 2, boxY + 8, { align: 'center' });
+        } else if (ans === 'no') {
+          doc.setFillColor(...RED);
+          doc.setDrawColor(...RED);
+          doc.rect(boxX, boxY, badgeW, badgeH, 'FD');
+          setFont('helvetica', 'bold', 7, [255, 255, 255]);
+          doc.text('NO', boxX + badgeW / 2, boxY + 8, { align: 'center' });
+        } else {
+          doc.setFillColor(255, 255, 255);
+          doc.setDrawColor(...RULE);
+          doc.setLineWidth(0.7);
+          doc.rect(boxX, boxY, badgeW, badgeH, 'FD');
+          setFont('helvetica', 'normal', 7, FAINT);
+          doc.text('N/A', boxX + badgeW / 2, boxY + 8, { align: 'center' });
+        }
+        const textColor = ans === 'yes' ? SOFT : (ans === 'no' ? RED : INK);
+        setFont('helvetica', 'italic', 9.5, textColor);
+        doc.text(textLines, boxX + badgeW + 8, y + 9);
+      } else {
+        const isChecked = checkedItems.has(itemKey);
+        if (isChecked) {
+          doc.setFillColor(...GREEN);
+          doc.setDrawColor(...GREEN);
+          doc.rect(boxX, boxY, 9, 9, 'FD');
+          doc.setDrawColor(255, 255, 255);
+          doc.setLineWidth(1.2);
+          doc.line(boxX + 2, boxY + 5, boxX + 4, boxY + 7);
+          doc.line(boxX + 4, boxY + 7, boxX + 7, boxY + 2.5);
+        } else {
+          doc.setFillColor(255, 255, 255);
+          doc.setDrawColor(...RULE);
+          doc.setLineWidth(0.7);
+          doc.rect(boxX, boxY, 9, 9, 'FD');
+        }
+        setFont('helvetica', 'normal', 9.5, isChecked ? SOFT : INK);
+        doc.text(textLines, boxX + 16, y + 9);
+      }
+
+      y += rowH + 2;
+      pdfFlatIdx++;
+    }
+
+    section.items.forEach(item => {
+      if (item && typeof item === 'object' && item.subgroup) {
+        // Subgroup header — small purple label, no checkbox
+        addPageIfNeeded(16);
+        setFont('helvetica', 'bold', 9, NU_PURPLE);
+        doc.text(item.subgroup.toUpperCase(), margin + 8, y + 8);
+        // Underline
+        doc.setDrawColor(...NU_PURPLE);
+        doc.setLineWidth(0.4);
+        doc.line(margin + 8, y + 11, margin + 60, y + 11);
+        y += 14;
+        item.items.forEach(subItem => drawLeaf(subItem, 16));
+      } else {
+        drawLeaf(item);
+      }
+    });
+    y += 8;
+  }
+
+  // Render all sections in order (mode-aware: core, branch insertion)
+  getSectionsToRender().forEach(({ section, key }) => {
+    renderSectionPDF(section, key);
+  });
+
+  // ── Critical fails section
+  addPageIfNeeded(50);
+  doc.setFillColor(255, 229, 229);
+  doc.rect(margin, y, contentW, 22, 'F');
+  doc.setDrawColor(...RED);
+  doc.setLineWidth(1.5);
+  doc.rect(margin, y, contentW, 22);
+  setFont('helvetica', 'bold', 11, RED);
+  doc.text('Critical Fails', margin + 8, y + 15);
+  setFont('courier', 'normal', 9, RED);
+  doc.text(`${numCrits} flagged`, pageW - margin - 8, y + 15, { align: 'right' });
+  y += 34;
+
+  setFont('courier', 'normal', 8, RED);
+  doc.text('Each critical fail = 20% deduction of final score', margin + 4, y);
+  y += 18;
+
+  CRITICAL_FAILS.forEach((cf, idx) => {
+    const itemKey = `crit-${idx}`;
+    const isChecked = checkedCrits.has(itemKey);
+    const lines = doc.splitTextToSize(cf, contentW - 30);
+    const rowH = Math.max(14, lines.length * 11);
+    addPageIfNeeded(rowH + 4);
+
+    const boxX = margin + 4;
+    const boxY = y + 1;
+    if (isChecked) {
+      doc.setFillColor(...RED);
+      doc.setDrawColor(...RED);
+      doc.rect(boxX, boxY, 9, 9, 'FD');
+      doc.setDrawColor(255, 255, 255);
+      doc.setLineWidth(1.2);
+      doc.line(boxX + 2, boxY + 5, boxX + 4, boxY + 7);
+      doc.line(boxX + 4, boxY + 7, boxX + 7, boxY + 2.5);
+    } else {
+      doc.setFillColor(255, 255, 255);
+      doc.setDrawColor(...RED);
+      doc.setLineWidth(0.7);
+      doc.rect(boxX, boxY, 9, 9, 'FD');
+    }
+    setFont('helvetica', 'normal', 9.5, isChecked ? RED : INK);
+    doc.text(lines, boxX + 16, y + 9);
+    y += rowH + 2;
+  });
+  y += 14;
+
+  // ── Final score panel
+  addPageIfNeeded(140);
+  const verdictColor = passed ? GREEN : RED;
+  const verdictText = passed ? 'PASS' : 'FAIL';
+
+  // Top divider
+  doc.setDrawColor(...INK);
+  doc.setLineWidth(2);
+  doc.line(margin, y, pageW - margin, y);
+  y += 18;
+
+  // Score breakdown
+  setFont('helvetica', 'normal', 8, FAINT);
+  doc.text('FINAL SCORE', margin, y);
+  y += 4;
+
+  setFont('helvetica', 'bold', 48, verdictColor);
+  doc.text(`${finalPct.toFixed(1)}%`, margin, y + 38);
+
+  setFont('courier', 'bold', 14, verdictColor);
+  doc.text(verdictText, margin, y + 60);
+
+  if (wasOverridden) {
+    // Make the override prominent so reviewers see it wasn't computed
+    setFont('helvetica', 'bold', 8, [184, 134, 11]); // amber
+    doc.text(`EVALUATOR OVERRIDE — computed verdict was ${computedPass ? 'PASS' : 'FAIL'}`, margin, y + 74);
+  } else {
+    setFont('helvetica', 'normal', 8, FAINT);
+    doc.text('PASSING THRESHOLD: 80%', margin, y + 74);
+  }
+
+  // Breakdown table on the right
+  const breakdownX = margin + 280;
+  const breakdownLines = [
+    ['Items completed', `${scored} / ${total}`],
+    ['Base score', `${basePct.toFixed(1)}%`],
+    ['Critical fails', `${numCrits} × 20% = −${penalty}%`],
+    ['Final score', `${finalPct.toFixed(1)}%`]
+  ];
+  if (halfCreditSections.size > 0) {
+    breakdownLines.splice(2, 0, ['Half-credit sections', `${halfCreditSections.size} (out of order)`]);
+  }
+  if (excludedSections.size > 0) {
+    breakdownLines.splice(2, 0, ['Excluded sections', `${excludedSections.size} (not scored)`]);
+  }
+  breakdownLines.forEach((row, i) => {
+    const rowY = y + 12 + i * 16;
+    setFont('helvetica', 'normal', 9.5, SOFT);
+    doc.text(row[0], breakdownX, rowY);
+    setFont('helvetica', 'bold', 9.5, INK);
+    doc.text(row[1], pageW - margin, rowY, { align: 'right' });
+    if (i < breakdownLines.length - 1) {
+      doc.setDrawColor(...RULE);
+      doc.setLineWidth(0.4);
+      doc.setLineDashPattern([1, 2], 0);
+      doc.line(breakdownX, rowY + 4, pageW - margin, rowY + 4);
+      doc.setLineDashPattern([], 0);
+    }
+  });
+  y += 80 + (halfCreditSections.size > 0 ? 16 : 0) + (excludedSections.size > 0 ? 16 : 0);
+
+  // If any sections were half-credited, list them with names so the reviewer sees which
+  if (halfCreditSections.size > 0) {
+    addPageIfNeeded(16 + halfCreditSections.size * 12);
+    setFont('helvetica', 'bold', 9, [184, 134, 11]);
+    doc.text('Half-credit sections (performed out of order):', margin, y);
+    y += 12;
+    setFont('helvetica', 'normal', 9, [184, 134, 11]);
+    Array.from(halfCreditSections).forEach(key => {
+      const entry = getSectionsToRender().find(s => s.key === key);
+      if (entry) {
+        doc.text(`• ${entry.section.title}`, margin + 8, y);
+        y += 12;
+      }
+    });
+    y += 4;
+  }
+
+  // If any sections were excluded from scoring, list them
+  if (excludedSections.size > 0) {
+    addPageIfNeeded(16 + excludedSections.size * 12);
+    setFont('helvetica', 'bold', 9, FAINT);
+    doc.text('Sections excluded from scoring:', margin, y);
+    y += 12;
+    setFont('helvetica', 'normal', 9, FAINT);
+    Array.from(excludedSections).forEach(key => {
+      const entry = getSectionsToRender().find(s => s.key === key);
+      if (entry) {
+        doc.text(`• ${entry.section.title}`, margin + 8, y);
+        y += 12;
+      }
+    });
+    y += 4;
+  }
+
+  // List of triggered critical fails (if any)
+  if (numCrits > 0) {
+    addPageIfNeeded(20 + numCrits * 12);
+    setFont('helvetica', 'bold', 9, RED);
+    doc.text('Critical fails triggered:', margin, y);
+    y += 12;
+    setFont('helvetica', 'normal', 9, RED);
+    Array.from(checkedCrits).forEach(k => {
+      const idx = parseInt(k.split('-')[1]);
+      const lines = doc.splitTextToSize(`• ${CRITICAL_FAILS[idx]}`, contentW - 16);
+      doc.text(lines, margin + 8, y);
+      y += lines.length * 11 + 2;
+    });
+  }
+
+  // Evaluator comments block
+  const commentText = (document.getElementById('evaluatorComments').value || '').trim();
+  if (commentText) {
+    addPageIfNeeded(60);
+    y += 16;
+    // Divider above the comment block
+    doc.setDrawColor(...INK);
+    doc.setLineWidth(1);
+    doc.line(margin, y, pageW - margin, y);
+    y += 14;
+
+    setFont('helvetica', 'normal', 8, FAINT);
+    doc.text('EVALUATOR COMMENTS', margin, y);
+    y += 14;
+
+    // Boxed comment area for the prose
+    const commentLines = doc.splitTextToSize(commentText, contentW - 24);
+    const boxHeight = commentLines.length * 12 + 18;
+    addPageIfNeeded(boxHeight + 8);
+
+    doc.setFillColor(250, 250, 247); // paper
+    doc.setDrawColor(...RULE);
+    doc.setLineWidth(0.5);
+    doc.rect(margin, y, contentW, boxHeight, 'FD');
+
+    setFont('helvetica', 'normal', 10, INK);
+    doc.text(commentLines, margin + 12, y + 14);
+    y += boxHeight + 8;
+
+    // Sign-off line for evaluator
+    setFont('helvetica', 'normal', 8, FAINT);
+    doc.text(`— ${evaluator}, ${dateStr}`, pageW - margin, y, { align: 'right' });
+    y += 12;
+  }
+
+  // ── Footer on every page
+  const pageCount = doc.internal.getNumberOfPages();
+  for (let p = 1; p <= pageCount; p++) {
+    doc.setPage(p);
+    setFont('courier', 'normal', 7, FAINT);
+    doc.text(
+      `${candidate}  ·  ${modeLabel} · ${scenarioLabel()}  ·  ${dateStr}`,
+      margin, pageH - 20
+    );
+    doc.text(`Page ${p} of ${pageCount}`, pageW - margin, pageH - 20, { align: 'right' });
+  }
+
+  // Save PDF
+  const safeCandidate = candidate.replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '') || 'unnamed';
+  const filename = `NEMO_${currentMode}_${scenarioFileTag()}_${safeCandidate}_${new Date().toISOString().slice(0,10)}.pdf`;
+
+  // ── Cloud save (fire-and-forget; non-blocking) ────────────────
+  // Build a structured payload of the trial so it can be appended to a
+  // Google Sheet by the Apps Script endpoint. Stays local if no URL set.
+  const cloudPayload = {
+    secret: CLOUD_SAVE_SECRET,
+    timestampClient: new Date().toISOString(),
+    candidate,
+    evaluator,
+    mode: currentMode,
+    scenarioKey: `${currentMode}-${currentScenario}`,
+    scenarioTitle: (SCENARIOS[`${currentMode}-${currentScenario}`] || {}).title || scenarioLabel(),
+    complaintBranch: currentComplaint || '',
+    finalScorePct: finalPct.toFixed(1),
+    baseScorePct: basePct.toFixed(1),
+    itemsScored: scored,
+    itemsTotal: total,
+    criticalFailsCount: numCrits,
+    criticalFailsList: Array.from(checkedCrits).join('; '),
+    elapsedSeconds: (timerStarted || timerSecondsLeft !== TIMER_LIMIT) ? (TIMER_LIMIT - timerSecondsLeft) : null,
+    timerExpired: !!timerExpired,
+    passed,
+    overridden: wasOverridden,
+    overrideVerdict: overrideVerdict || '',
+    halfCreditSections: Array.from(halfCreditSections).join('; '),
+    excludedSections: Array.from(excludedSections).join('; '),
+    evaluatorComments: document.getElementById('evaluatorComments').value || '',
+    checkedItems: JSON.stringify(Array.from(checkedItems)),
+    conditionalAnswers: JSON.stringify(Object.fromEntries(conditionalAnswers)),
+    pdfFilename: filename
+  };
+
+  // Grab the PDF as base64 so the Apps Script can save a copy to Drive.
+  // doc.output('datauristring') returns 'data:application/pdf;filename=...;base64,XXXX'
+  // — we just want the part after the comma.
+  try {
+    const dataUri = doc.output('datauristring');
+    cloudPayload.pdfBase64 = dataUri.substring(dataUri.indexOf(',') + 1);
+  } catch (e) {
+    console.warn('Could not capture PDF for cloud save:', e);
+  }
+
+  saveTrialToCloud(cloudPayload); // non-blocking
+
+  doc.save(filename);
+
+  // Auto-reset for next candidate — clear checks, conditionals, half-credits, and override.
+  // Keep evaluator, assessment, scenario, complaint for back-to-back grading.
+  checkedItems.clear();
+  checkedCrits.clear();
+  conditionalAnswers.clear();
+  halfCreditSections.clear();
+  excludedSections.clear();
+  briefCollapsed = false;
+  overrideVerdict = null;
+  document.getElementById('candidateName').value = '';
+  document.getElementById('evaluatorComments').value = '';
+  unlockSetup();
+  updateOverrideButton();
+  refreshUI();
+  flashMessage('Scored. Sheet reset for next candidate.');
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Cloud save — POSTs the trial summary as JSON (sent as text/plain so
+   it skips the CORS preflight that Apps Script doesn't handle cleanly).
+   Apps Script reads e.postData.contents and parses the JSON itself.
+   Fire-and-forget — never blocks the PDF or the reset.
+   ───────────────────────────────────────────────────────────── */
+function saveTrialToCloud(payload) {
+  if (!CLOUD_SAVE_URL) return; // not configured — silently skip
+  try {
+    fetch(CLOUD_SAVE_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload),
+      keepalive: true
+    }).catch(err => {
+      console.warn('Cloud save failed:', err);
+    });
+  } catch (err) {
+    console.warn('Cloud save error:', err);
+  }
+}
+
+function flashMessage(msg) {
+  const flash = el('div');
+  // Pull current theme colors from CSS vars so the toast matches dark/light mode
+  const cs = getComputedStyle(document.documentElement);
+  const tColor = (document.body.dataset.theme === 'dark') ? '#16143B' : 'white';
+  const tBg = (document.body.dataset.theme === 'dark')
+    ? (cs.getPropertyValue('--navy').trim() || '#F4EDD3')
+    : (cs.getPropertyValue('--navy').trim() || '#2D2A6E');
+  flash.style.cssText = `position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:${tBg};color:${tColor};padding:12px 22px;font-family:Inter,system-ui,sans-serif;font-size:13px;font-weight:600;border:2px solid ${tBg};border-radius:999px;box-shadow:0 4px 0 ${tBg};z-index:200;`;
+  flash.textContent = msg;
+  document.body.appendChild(flash);
+  setTimeout(() => flash.remove(), 2000);
+}
+
+/* ─────────────────────────────────────────────────────────────
+   AUTOCOMPLETE (reusable for any input + source list)
+   ───────────────────────────────────────────────────────────── */
+
+function getMatches(query, source) {
+  if (!query) return [];
+  const q = query.toLowerCase().trim();
+  return source.filter(name => {
+    const lower = name.toLowerCase();
+    if (lower.startsWith(q)) return true;
+    return lower.split(' ').some(word => word.startsWith(q));
+  }).slice(0, 8);
+}
+
+function highlightMatch(name, query) {
+  const q = query.toLowerCase();
+  const lower = name.toLowerCase();
+  let idx = -1;
+  if (lower.startsWith(q)) idx = 0;
+  else {
+    const words = name.split(' ');
+    let pos = 0;
+    for (const word of words) {
+      if (word.toLowerCase().startsWith(q)) { idx = pos; break; }
+      pos += word.length + 1;
+    }
+  }
+  if (idx === -1) return name;
+  return name.substring(0, idx) +
+    `<span class="match">${name.substring(idx, idx + query.length)}</span>` +
+    name.substring(idx + query.length);
+}
+
+function attachAutocomplete(inputId, listId, source) {
+  const input = document.getElementById(inputId);
+  const list = document.getElementById(listId);
+  const state = { matches: [], index: -1 };
+
+  function render(query) {
+    state.matches = getMatches(query, source);
+    state.index = -1;
+    if (state.matches.length === 0) {
+      list.classList.remove('show');
+      return;
+    }
+    list.innerHTML = '';
+    state.matches.forEach((name, i) => {
+      const item = el('div', 'autocomplete-item', highlightMatch(name, query));
+      item.onmousedown = (e) => {
+        e.preventDefault();
+        input.value = name;
+        list.classList.remove('show');
+        state.matches = [];
+        state.index = -1;
+      };
+      item.onmouseenter = () => {
+        state.index = i;
+        Array.from(list.children).forEach((c, ci) => c.classList.toggle('active', ci === i));
+      };
+      list.appendChild(item);
+    });
+    list.classList.add('show');
+  }
+
+  input.addEventListener('input', (e) => render(e.target.value));
+  input.addEventListener('focus', (e) => { if (e.target.value) render(e.target.value); });
+  input.addEventListener('blur', () => setTimeout(() => list.classList.remove('show'), 150));
+
+  input.addEventListener('keydown', (e) => {
+    if (!list.classList.contains('show') || state.matches.length === 0) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      state.index = Math.min(state.index + 1, state.matches.length - 1);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      state.index = Math.max(state.index - 1, 0);
+    } else if (e.key === 'Enter' && state.index >= 0) {
+      e.preventDefault();
+      input.value = state.matches[state.index];
+      list.classList.remove('show');
+      state.matches = [];
+      state.index = -1;
+      return;
+    } else if (e.key === 'Escape') {
+      list.classList.remove('show');
+      return;
+    } else {
+      return;
+    }
+    Array.from(list.children).forEach((c, ci) => c.classList.toggle('active', ci === state.index));
+  });
+}
+
+// The tool always uses the light theme (the old auto light/dark switching was removed).
+
+/* ─────────────────────────────────────────────────────────────
+   SCENARIO EDITOR (triple-click the fish)
+
+   Lets you edit the raw data for the currently-loaded scenario — title,
+   tag, brief cards, and per-item patient responses — without touching
+   the source file. Changes apply to the in-memory SCENARIOS object and
+   re-render the live checklist. They persist for the session only:
+   refreshing the page reverts to the baked-in defaults.
+
+   Originals are cached the first time a scenario is opened in the editor,
+   so the "Reset to original" button can always restore them.
+   ───────────────────────────────────────────────────────────── */
+
+const SCENARIO_ORIGINALS = new Map(); // key → JSON.stringify of original
+
+function snapshotOriginal(key) {
+  if (!SCENARIO_ORIGINALS.has(key)) {
+    SCENARIO_ORIGINALS.set(key, JSON.stringify(SCENARIOS[key]));
+  }
+}
+
+function openScenarioEditor() {
+  if (!currentMode || !currentScenario) {
+    flashMessage('Select a scenario first');
+    return;
+  }
+  const key = `${currentMode}-${currentScenario}`;
+  if (!SCENARIOS[key]) {
+    flashMessage('No scenario data to edit');
+    return;
+  }
+  snapshotOriginal(key);
+
+  // Close any existing editor first
+  const existing = document.getElementById('scenarioEditorOverlay');
+  if (existing) existing.remove();
+
+  const overlay = document.createElement('div');
+  overlay.className = 'editor-overlay';
+  overlay.id = 'scenarioEditorOverlay';
+
+  const json = JSON.stringify(SCENARIOS[key], null, 2);
+
+  overlay.innerHTML = `
+    <div class="editor-modal">
+      <div class="editor-header">
+        <div>
+          <div class="editor-title">Scenario Editor</div>
+          <div class="editor-subtitle">${key} · session-only edits</div>
+        </div>
+      </div>
+      <div class="editor-hint">
+        Edit the JSON below to change how this scenario appears in the rubric.
+        You can modify the brief cards, item responses, vitals, or any other field.
+        Changes apply immediately on Save and stay until you refresh the page.
+        Watch your commas and quotes — invalid JSON won't save.
+      </div>
+      <textarea class="editor-textarea" id="editorTextarea" spellcheck="false"></textarea>
+      <div class="editor-error" id="editorError"></div>
+      <div class="editor-actions">
+        <button class="btn" id="editorResetBtn" type="button">Reset to original</button>
+        <div class="spacer"></div>
+        <button class="btn" id="editorCancelBtn" type="button">Cancel</button>
+        <button class="btn btn-primary" id="editorSaveBtn" type="button">Save</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+
+  const textarea = document.getElementById('editorTextarea');
+  textarea.value = json;
+  textarea.focus();
+
+  const errorBox = document.getElementById('editorError');
+
+  function close() { overlay.remove(); }
+  function showError(msg) {
+    errorBox.textContent = msg;
+    errorBox.classList.add('show');
+  }
+  function clearError() {
+    errorBox.classList.remove('show');
+    errorBox.textContent = '';
+  }
+
+  document.getElementById('editorCancelBtn').addEventListener('click', close);
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) close();
+  });
+
+  document.getElementById('editorResetBtn').addEventListener('click', () => {
+    if (!confirm('Reset this scenario to its original values? Your edits will be lost.')) return;
+    const original = SCENARIO_ORIGINALS.get(key);
+    if (original) {
+      textarea.value = JSON.stringify(JSON.parse(original), null, 2);
+      clearError();
+    }
+  });
+
+  document.getElementById('editorSaveBtn').addEventListener('click', () => {
+    let parsed;
+    try {
+      parsed = JSON.parse(textarea.value);
+    } catch (err) {
+      showError('Invalid JSON — ' + err.message);
+      return;
+    }
+    if (!parsed || typeof parsed !== 'object') {
+      showError('Top level must be an object.');
+      return;
+    }
+    // Replace the in-memory scenario. If autoComplaint changed, also push it
+    // through the normal complaint-routing path so the branch shows correctly.
+    SCENARIOS[key] = parsed;
+    if (parsed.autoComplaint && currentMode === 'medical') {
+      currentComplaint = parsed.autoComplaint;
+      document.getElementById('complaintSelect').value = parsed.autoComplaint;
+    }
+    refreshUI();
+    flashMessage('Scenario updated');
+    close();
+  });
+
+  // ESC to close
+  function escHandler(e) {
+    if (e.key === 'Escape') { close(); document.removeEventListener('keydown', escHandler); }
+  }
+  document.addEventListener('keydown', escHandler);
+}
+
+/* Triple-click detector on the fish — 3 clicks within 600ms opens the editor. */
+(function setupFishTripleClick() {
+  const fish = document.querySelector('.brand-fish');
+  if (!fish) return;
+  let clickCount = 0;
+  let clickTimer = null;
+  fish.style.cursor = 'pointer';
+  fish.addEventListener('click', () => {
+    clickCount++;
+    if (clickTimer) clearTimeout(clickTimer);
+    if (clickCount >= 3) {
+      clickCount = 0;
+      openScenarioEditor();
+      return;
+    }
+    clickTimer = setTimeout(() => { clickCount = 0; }, 600);
+  });
+})();
+
+/* ─────────────────────────────────────────────────────────────
+   INIT
+   ───────────────────────────────────────────────────────────── */
+
+document.getElementById('dateDisplay').textContent =
+  new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+
+
+attachAutocomplete('candidateName', 'acList', ROSTER);
+attachAutocomplete('evaluatorName', 'evList', EVALUATORS);
+watchSetup();
+rebuildScenarioDropdown();
+updateTimerDisplay();
+refreshUI();
+</script>
+</body>
+</html>

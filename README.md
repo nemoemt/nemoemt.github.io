@@ -18,7 +18,7 @@ button.
 
 ## Site links
 
-**Quick links:** [Website](https://nemonu.org) · [Training portal](https://nemonu.org/training.html) · [Skills tester](https://nemonu.org/assessment) · [Scenario editor](https://nemo-tool.pages.dev/editor/) · [Access Manager](https://nemo-tool.pages.dev/admin/) · [CPR NEMO Exam](https://nemonu.org/cpr/) (password `AHA2026`) · [CPR testing & management](https://nemonu.org/cpr-class)
+**Quick links:** [Website](https://nemonu.org) · [Training portal](https://nemonu.org/training.html) · [Skills tester](https://nemonu.org/assessment) · [Skills tester demo](https://nemonu.org/skills-tester-demo/) · [Scenario editor](https://nemo-tool.pages.dev/editor/) · [Access Manager](https://nemo-tool.pages.dev/admin/) · [CPR NEMO Exam](https://nemonu.org/cpr/) (password `AHA2026`) · [CPR testing & management](https://nemonu.org/cpr-class)
 
 | Page | Address | Who can open it |
 |---|---|---|
@@ -29,6 +29,7 @@ button.
 | Resource vault | https://nemonu.org/resource-vault.html | Anyone (the Drive folders it opens have their own sharing) |
 | CPR NEMO Exam | https://nemonu.org/cpr/ (linked from the training portal) | Password **`AHA2026`**, given out in class. How to change it is at the top of `cpr/index.html`. |
 | **Skills tester (psychomotor scenarios)** | https://nemonu.org/assessment (forwards to https://nemo-tool.pages.dev); also linked at the very bottom of the training page | Evaluators on the Cloudflare login list (§6) |
+| **Skills tester demo** (public, to show people) | https://nemonu.org/skills-tester-demo/ | Anyone. Two made-up sample scenarios, fake names, nothing saved. Files: `skills-tester-demo/`. It's a copy of the real tool, so after big changes to `assessment-tool/index.html` it won't show them until it's re-copied (keep the demo's fake ROSTER/EVALUATORS, empty CLOUD_SAVE, and its own scenarios.js). |
 | Scenario editor for the skills tester | https://nemo-tool.pages.dev/editor/ | People on the Scenario editor list (§6) |
 | **Access Manager** (who can use the tester and editor) | https://nemo-tool.pages.dev/admin/ | Admins (§6) |
 | **CPR testing & management** (skills checkoffs, AHA paperwork) | https://nemonu.org/cpr-class (forwards to https://nemo-tool.pages.dev/cpr-class/); also linked at the very bottom of the training page | People on the CPR instructors list (§12) |
