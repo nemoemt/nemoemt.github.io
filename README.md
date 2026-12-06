@@ -34,7 +34,6 @@ button.
 | **Access Manager** (who can use the tester and editor) | https://nemo-tool.pages.dev/admin/ | Admins (§6) |
 | **CPR testing & management** (skills checkoffs, AHA paperwork) | https://nemonu.org/cpr-class (forwards to https://nemo-tool.pages.dev/cpr-class/); also linked at the very bottom of the training page | People on the CPR instructors list (§12) |
 | Live calendar data | https://nemo-calendar.nemo-9bb.workers.dev/events.json | Anyone (the homepage reads it; §10) |
-| 2027 course schedule (PDF) | https://nemonu.org/assets/NEMO_Schedule_2027.pdf | Anyone |
 
 Behind the scenes:
 
@@ -470,7 +469,6 @@ whether you need to touch it. Search `index.html` for the text in the
 |---|---|---|---|
 | Course length "Jan – Mid-May" (hero "Duration") | `index.html` | `Jan – Mid-May` | Only if the course calendar shifts |
 | Course schedule section: the 12 blocks (JANUARY … MAY, including Spring Break "March 14–28" and "The course ends May 16") and the lecture/skills/office-hour times above them | `index.html` | `What you'll cover` | Once a year, from the new course schedule |
-| Full course schedule PDF (`assets/NEMO_Schedule_2027.pdf`, linked as "See the full 2027 schedule") | `assets/` and `index.html` | `NEMO_Schedule_` | Once a year: upload the new PDF, change the link's filename and year, and delete the old PDF |
 | News card dates ("— October 2026", "— Winter 2026", "— Spring 2025") | `index.html` | `news-card-date` | Set on each new card (§7) |
 | Mentor meeting and info session dates (currently: mentor blank, info "Thursday, October 1") | `index.html` | `SESSION_VIDEOS` | After each new recording (§8) |
 | Fallback text "Next cohort: Winter 2027" / "Applications open in fall quarter. Capacity is 120 seats." | `index.html` | `applyEyebrow` | Once a year, to match `cohortYear`, so it's right even if the script fails. If the seat count changes, also change `120 seats` in the `BANNER_CONFIG` script further down. |
